@@ -13,10 +13,10 @@ A Streamlit app that builds 2- or 3-movie itineraries (double or triple features
 - There are also settings for the longest allowed wait, sold-out showtimes, the earliest showtime and the latest end time.
 
 ## Data
+- **Demo (sample showtimes)**, the default: real showtimes saved from amctheatres.com for AMC Village Crossing 18, AMC NEWCITY 14 and AMC River East 21 for Dec 19–22, 2026, stored pre-parsed in `sample_data/sample_showtimes.json`. Pick a date from the dropdown. The data covers those dates only.
 - **Saved AMC pages (upload)**, the default. In the app, drag the **AMC Showtimes** button to your bookmarks bar once. Then, on any amctheatres.com page, click it, enter a ZIP and date, tick theatres, and it downloads `amc_showtimes_<date>.json`. Drop that file into the app. It runs in your own browser tab (`bookmarklet.js`), one theatre at a time. Pages saved with Ctrl+S (.html) also work.
 - **amctheatres.com (scrape)**, the default in v2: needs no key. Theatres come from the JSON search the site's own "Find a Theatre" box uses (`/api/theatres/search?q=<ZIP>`). Showtimes come from each theatre's public showtimes page (`/movie-theatres/<market>/<theatre>/showtimes?date=YYYY-MM-DD`), parsed by `scraper_client.py`. It also picks up AMC's "Excluded from A-List" labels, which are filtered out by default, and "Almost Full" flags. It breaks if AMC changes its page markup, and the site may refuse automated requests. It does not try to get around bot protection.
 - **Live**: uses the official AMC API (`api.amctheatres.com`, vendor key in the `X-AMC-Vendor-Key` header). Request a key at https://developers.amctheatres.com, then set `AMC_VENDOR_KEY` in `.streamlit/secrets.toml`, as an env var, or in the sidebar.
-- **Demo**: with no key, the app makes up theatres and showtimes so you can try it out.
 - Theatres are matched by ZIP code plus a radius around it (default 10 miles). ZIP-to-location lookup uses `pgeocode`, which downloads a small dataset the first time it runs.
 
 ## Run

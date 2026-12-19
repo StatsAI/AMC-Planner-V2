@@ -2,7 +2,7 @@
 
 Run:  streamlit run app.py
 Live data needs an AMC vendor key (AMC_VENDOR_KEY in .streamlit/secrets.toml
-or the environment). Without one, the app runs on generated demo data.
+or the environment). It starts on built-in sample showtimes (Dec 19–22, 2026).
 """
 
 from __future__ import annotations
@@ -19,13 +19,13 @@ import streamlit.components.v1 as components
 
 import scraper_client
 from amc_client import AMCAPIError, AMCClient
-from data import (Theatre, demo_showings, demo_theatres, geocode_zip, nearby,
+from data import (Theatre, geocode_zip, load_sample, nearby,
                   showing_from_api, showing_from_scrape, theatre_from_api,
                   theatre_from_scrape)
 
 SRC_SCRAPE = "amctheatres.com (scrape)"
 SRC_API = "AMC API (key)"
-SRC_DEMO = "Demo data"
+SRC_DEMO = "Demo (sample showtimes)"
 SRC_UPLOAD = "Saved AMC pages (upload)"
 from planner import (DEFAULT_PREVIEW_OFFSET, Itinerary, PlanResult, Showing,
                      build_itineraries, fmt_time)
@@ -81,7 +81,7 @@ def find_theatres(zip_code: str, radius: float, key: str, source: str) -> tuple[
     geo = cached_geocode(zip_code)
     origin = (geo[0], geo[1]) if geo else None
     place = geo[2] if geo else "location not found, matching ZIP only"
-    pool = demo_theatres(zip_code, origin) if source == SRC_DEMO else live_theatres(key)
+    pool = live_theatres(key)
     return nearby(pool, zip_code, radius, origin), place
 
 
@@ -104,7 +104,12 @@ def bookmarklet_link_html() -> str:
             '🎬 AMC Showtimes</a>')
 
 
-UPLOADED: dict[str, list[Showing]] = {}  # theatre id -> showings, filled from uploaded pages
+UPLOADED: dict[str, list[Showing]] = {}
+
+
+@st.cache_data(show_spinner=False)
+def sample_pages():
+    return load_sample(Path(__file__).with_name("sample_data") / "sample_showtimes.json")  # theatre id -> showings, filled from uploaded pages
 
 
 @st.cache_data(show_spinner="Reading saved page…")
@@ -115,12 +120,10 @@ def parse_uploaded_page(html: str) -> tuple[str, list[Showing], date | None]:
 
 
 def get_showings(theatre: Theatre, day: date, key: str, source: str) -> list[Showing]:
-    if source == SRC_UPLOAD:
+    if source in (SRC_UPLOAD, SRC_DEMO):
         return UPLOADED.get(theatre.id, [])
     if source == SRC_SCRAPE:
         return scraped_showings(theatre.id, day)
-    if source == SRC_DEMO:
-        return demo_showings(theatre.id, day)
     return live_showings(key, theatre.id, day)
 
 
@@ -143,12 +146,13 @@ with st.sidebar:
     entered = st.text_input("AMC vendor key", value="", type="password",
                             help="Leave blank to use AMC_VENDOR_KEY from secrets/env.")
     key = entered.strip() or key
-    sources = [SRC_UPLOAD, SRC_SCRAPE, SRC_API, SRC_DEMO]
+    sources = [SRC_DEMO, SRC_UPLOAD, SRC_API, SRC_SCRAPE]
     source = st.radio("Showtimes from", sources, index=0,
-                      help="Upload: showtimes pages you saved from amctheatres.com in your browser. "
+                      help="Demo: real showtimes saved from amctheatres.com for 3 Chicago theatres, Dec 19–22, 2026. "
+                           "Upload: showtimes pages you saved from amctheatres.com in your browser. "
                            "Scrape: the app fetches amctheatres.com itself (may be blocked). "
                            "AMC API: official, needs an activated vendor key. "
-                           "Demo: generated, not real.")
+                           "")
     if source == SRC_API and not key:
         st.warning("Enter an AMC vendor key, or pick another source.")
     if source == SRC_SCRAPE:
@@ -262,7 +266,12 @@ def show_results(result: PlanResult, theatre: Theatre, key_prefix: str, day: dat
 
 st.title(f"AMC A-List {FEATURE.title()} Planner")
 st.caption(f"Builds {n_movies}-movie days at one theatre. Movies are assumed to start {offset} minutes "
-           "after the listed showtime." + ("  •  **DEMO DATA**" if demo else ""))
+           "after the listed showtime.")
+
+if source == SRC_DEMO:
+    st.info("**Demo:** real showtimes saved from amctheatres.com for AMC Village Crossing 18, AMC NEWCITY 14 "
+            "and AMC River East 21, Dec 19–22, 2026. Pick a date below. To plan other days or theatres, "
+            "choose **Saved AMC pages (upload)** in the sidebar.")
 
 if source == SRC_UPLOAD:
     with st.expander("Get showtimes automatically (one-click bookmark)", expanded=True):
@@ -291,6 +300,8 @@ if source == SRC_UPLOAD:
                              type=["json", "html", "htm"], accept_multiple_files=True)
     if not files:
         st.stop()
+
+if source in (SRC_UPLOAD, SRC_DEMO):
     # (theatre name, date) -> entry; a later file replaces an earlier copy of the same page
     loaded: dict[tuple[str, date], dict] = {}
     problems: list[str] = []
@@ -304,6 +315,12 @@ if source == SRC_UPLOAD:
         name = extra.get("name") or name
         loaded[(name, page_day)] = {"name": name, "shows": shows, "day": page_day, "extra": extra,
                                     "label": label}
+
+    if source == SRC_DEMO:
+        for name, page_day, shows, extra in sample_pages():
+            loaded[(name, page_day)] = {"name": name, "shows": shows, "day": page_day, "extra": extra,
+                                        "label": name}
+        files = []
 
     for f in files:
         text = f.getvalue().decode("utf-8", "ignore")
@@ -347,7 +364,7 @@ if source == SRC_UPLOAD:
         UPLOADED[t.id] = e["shows"]
         theatres.append(t)
 
-    st.caption(f"{len(files)} file(s) · {len(loaded)} theatre page(s) across {len(all_days)} date(s) · "
+    st.caption(("Sample data" if source == SRC_DEMO else f"{len(files)} file(s)") + f" · {len(loaded)} theatre page(s) across {len(all_days)} date(s) · "
                f"planning {len(theatres)} theatre(s) on {day:%A, %B %d}.".replace(" 0", " "))
 else:
     c1, c2 = st.columns([1, 1])

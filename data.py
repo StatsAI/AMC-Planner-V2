@@ -1,9 +1,8 @@
-"""Data layer: ZIP geocoding, theatre search, and showtimes (live AMC API or demo)."""
+"""Data layer: ZIP geocoding, theatre search, showtimes (AMC API, website, built-in sample)."""
 
 from __future__ import annotations
 
 import math
-import random
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Optional
@@ -119,58 +118,23 @@ PREMIUM_FORMAT_CODES = {"IMAX", "IMAXWITHLASER", "DOLBYCINEMAATAMCPRIME", "DOLBY
 PREMIUM_FORMAT_WORDS = ("IMAX", "Dolby", "3D", "PRIME", "Laser", "ScreenX", "4DX", "BigD")
 
 
-# -------------------------------------------------------------------------- demo
+# ------------------------------------------------------------------ sample
 
-DEMO_MOVIES = [
-    ("The Last Lighthouse", 128, "PG-13"),
-    ("Neon Orchard", 104, "R"),
-    ("Paper Comets", 96, "PG"),
-    ("Saltwater Kings", 141, "PG-13"),
-    ("The Quiet Algorithm", 117, "PG-13"),
-    ("Midnight at the Depot", 109, "R"),
-    ("Grandma vs. the Robots", 92, "PG"),
-    ("Iron Prairie", 152, "R"),
-    ("A Map of Small Hours", 121, "PG-13"),
-    ("Velvet Static", 99, "R"),
-]
-DEMO_THEATRE_NAMES = ["Demo Riverfront 14", "Demo Northgate 10", "Demo Lakeside 24",
-                      "Demo Union Station 8", "Demo Westfield 16"]
-
-
-def demo_theatres(zip_code: str, origin: Optional[tuple[float, float]]) -> list[Theatre]:
-    lat0, lon0 = origin or (41.9839, -87.6644)  # fallback: north side of Chicago
-    rng = random.Random(f"theatres-{zip_code}")
+def load_sample(path) -> list[tuple[str, date, list[Showing], dict]]:
+    """Built-in demo: real showtimes pre-parsed from pages saved with the bookmark.
+    Returns (theatre name, date, showings, theatre details) per theatre page."""
+    import json
+    data = json.loads(open(path, encoding="utf-8").read())
     out = []
-    for i, name in enumerate(DEMO_THEATRE_NAMES):
-        # first theatre sits inside the ZIP; the rest are 2–14 miles out
-        dlat = 0 if i == 0 else rng.uniform(-0.18, 0.18)
-        dlon = 0.005 if i == 0 else rng.uniform(-0.22, 0.22)
-        out.append(Theatre(
-            id=f"demo-{zip_code}-{i}", name=f"AMC {name} (demo)",
-            address=f"{100 + i * 111} Example St", city="Demo City", state="",
-            postal_code=zip_code if i == 0 else "00000",
-            lat=lat0 + dlat, lon=lon0 + dlon,
-        ))
-    return out
-
-
-def demo_showings(theatre_id: str, day: date) -> list[Showing]:
-    rng = random.Random(f"{theatre_id}-{day.isoformat()}")
-    movies = rng.sample(DEMO_MOVIES, k=rng.randint(7, len(DEMO_MOVIES)))
-    out = []
-    for title, runtime, rating in movies:
-        fmt_options = [(), (), (), ("IMAX",), ("Dolby Cinema",), ("RealD 3D",)]
-        n = rng.randint(3, 7)
-        base = datetime.combine(day, datetime.min.time()) + timedelta(hours=10)
-        minutes = sorted(rng.sample(range(0, 13 * 60, 5), n))  # 10:00 AM – 10:55 PM
-        for m in minutes:
-            fmt = rng.choice(fmt_options)
-            sid = f"{theatre_id}-{title}-{m}"
-            out.append(Showing(
-                showtime_id=sid, movie=title, listed=base + timedelta(minutes=m),
-                runtime_min=runtime, formats=fmt, sold_out=rng.random() < 0.06,
-                purchase_url=None, rating=rating,
-            ))
+    for day_str, theatres in data["days"].items():
+        day = date.fromisoformat(day_str)
+        for t in theatres:
+            shows = [Showing(showtime_id=s["id"], movie=s["movie"], listed=datetime.fromisoformat(s["listed"]),
+                             runtime_min=s["runtime"], formats=tuple(s["formats"]), sold_out=s["sold_out"],
+                             purchase_url=s["url"], rating=s["rating"], alist_excluded=s["alist_excluded"],
+                             almost_full=s["almost_full"]) for s in t["showings"]]
+            extra = {k: t.get(k) for k in ("name", "distance", "address", "postalCode", "latitude", "longitude")}
+            out.append((t["name"], day, shows, extra))
     return out
 
 

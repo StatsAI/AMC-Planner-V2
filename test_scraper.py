@@ -112,3 +112,13 @@ def test_bundle():
                                       "theatres": [{"name": "AMC Test 9", "slug": "amc-test-9",
                                                     "marketSlug": "chicago", "html": PAGE}]}))
     assert day == "2026-12-20" and len(parse_showtimes(ts[0]["html"])) == 5
+
+
+def test_builtin_sample_loads_and_plans():
+    from data import load_sample
+    from planner import build_itineraries
+    pages = load_sample(Path(__file__).resolve().parents[1] / "sample_data" / "sample_showtimes.json")
+    assert len(pages) == 12 and len({p[1] for p in pages}) == 4
+    name, day, shows, extra = pages[0]
+    assert shows and extra["distance"] is not None
+    assert build_itineraries(shows, n_movies=3, buffer_min=15, max_wait_min=30).itineraries
