@@ -107,9 +107,16 @@ def bookmarklet_link_html() -> str:
 UPLOADED: dict[str, list[Showing]] = {}
 
 
+_HERE = Path(__file__).resolve().parent
+# Look in sample_data/ first, then next to app.py (GitHub's web uploader flattens folders).
+SAMPLE_FILE = next((p for p in (_HERE / "sample_data" / "sample_showtimes.json",
+                                _HERE / "sample_showtimes.json") if p.exists()),
+                   _HERE / "sample_data" / "sample_showtimes.json")
+
+
 @st.cache_data(show_spinner=False)
 def sample_pages():
-    return load_sample(Path(__file__).with_name("sample_data") / "sample_showtimes.json")  # theatre id -> showings, filled from uploaded pages
+    return load_sample(SAMPLE_FILE)
 
 
 @st.cache_data(show_spinner="Reading saved page…")
@@ -317,6 +324,11 @@ if source in (SRC_UPLOAD, SRC_DEMO):
                                     "label": label}
 
     if source == SRC_DEMO:
+        if not SAMPLE_FILE.exists():
+            st.error("The demo data file is missing: `sample_showtimes.json`. "
+                     "Upload it to your repo next to app.py (or in a sample_data folder) and redeploy, "
+                     "or choose **Saved AMC pages (upload)** in the sidebar.")
+            st.stop()
         for name, page_day, shows, extra in sample_pages():
             loaded[(name, page_day)] = {"name": name, "shows": shows, "day": page_day, "extra": extra,
                                         "label": name}
