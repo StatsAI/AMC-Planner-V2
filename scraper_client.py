@@ -176,3 +176,22 @@ def parse_showtimes(html: str) -> list[dict]:
     for r in raw:
         r["local"] = (r["utc"] + offset).replace(tzinfo=None)
     return raw
+
+
+# ------------------------------------------------- pages saved by the user
+
+def page_theatre_name(html: str) -> str:
+    """Theatre name from a saved showtimes page ("AMC River East 21 Showtimes")."""
+    soup = BeautifulSoup(html[:200_000], "html.parser")
+    title = soup.title.get_text(strip=True) if soup.title else ""
+    title = re.sub(r"\s*(Showtimes|\|.*|-\s*AMC Theatres)\s*$", "", title).strip()
+    if title:
+        return title
+    h2 = BeautifulSoup(html, "html.parser").select_one('div[role="group"] h2')
+    return h2.get_text(strip=True) if h2 else "Uploaded theatre"
+
+
+def business_day(rows: list[dict]) -> Optional[date]:
+    """The date a page is for. Shows before 4 AM count toward the previous day."""
+    days = [(r["local"] - timedelta(hours=4)).date() for r in rows]
+    return max(set(days), key=days.count) if days else None

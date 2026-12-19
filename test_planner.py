@@ -57,3 +57,11 @@ def test_limit_truncates():
     shows = [s(m, h, 0, 30) for m in "ABCDEF" for h in range(10, 22)]
     res = build_itineraries(shows, limit=50)
     assert res.truncated and len(res.itineraries) == 50
+
+
+def test_double_feature():
+    shows = [s("A", 12, 0, 90), s("B", 13, 30, 90), s("C", 15, 0, 90)]
+    res = build_itineraries(shows, n_movies=2)
+    assert sorted(it.movies for it in res.itineraries) == [("A", "B"), ("A", "C"), ("B", "C")]
+    assert all(len(it.waits_min) == 1 for it in res.itineraries)
+    assert len(build_itineraries(shows, n_movies=3).itineraries) == 1

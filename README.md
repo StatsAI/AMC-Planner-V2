@@ -1,6 +1,6 @@
-# AMC A-List Triple Feature Planner — v2
+# AMC A-List Double / Triple Feature Planner — v2
 
-A Streamlit app that builds 3-movie itineraries at a single AMC theatre.
+A Streamlit app that builds 2- or 3-movie itineraries (double or triple features) at a single AMC theatre. Choose the size under "Movies per itinerary" in the sidebar.
 
 ## Modes
 - **Custom**: enter a ZIP and date. Check which nearby theatres to consider, pick one from the dropdown, check the movies you're willing to see (at least 3). You get every valid 3-movie plan.
@@ -13,6 +13,7 @@ A Streamlit app that builds 3-movie itineraries at a single AMC theatre.
 - There are also settings for the longest allowed wait, sold-out showtimes, the earliest showtime and the latest end time.
 
 ## Data
+- **Saved AMC pages (upload)**, the default: open a theatre's showtimes page in your own browser, save it with Ctrl+S (Cmd+S on Mac) as "Webpage, HTML only", and drop the .html files into the app. Each file is one theatre on one date. Use this when the scrape source is blocked.
 - **amctheatres.com (scrape)**, the default in v2: needs no key. Theatres come from the JSON search the site's own "Find a Theatre" box uses (`/api/theatres/search?q=<ZIP>`). Showtimes come from each theatre's public showtimes page (`/movie-theatres/<market>/<theatre>/showtimes?date=YYYY-MM-DD`), parsed by `scraper_client.py`. It also picks up AMC's "Excluded from A-List" labels, which are filtered out by default, and "Almost Full" flags. It breaks if AMC changes its page markup, and the site may refuse automated requests. It does not try to get around bot protection.
 - **Live**: uses the official AMC API (`api.amctheatres.com`, vendor key in the `X-AMC-Vendor-Key` header). Request a key at https://developers.amctheatres.com, then set `AMC_VENDOR_KEY` in `.streamlit/secrets.toml`, as an env var, or in the sidebar.
 - **Demo**: with no key, the app makes up theatres and showtimes so you can try it out.

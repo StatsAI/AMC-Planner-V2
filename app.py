@@ -1,4 +1,4 @@
-"""AMC A-List Triple Feature Planner — Streamlit app.
+"""AMC A-List Double/Triple Feature Planner — Streamlit app.
 
 Run:  streamlit run app.py
 Live data needs an AMC vendor key (AMC_VENDOR_KEY in .streamlit/secrets.toml
@@ -22,10 +22,11 @@ from data import (Theatre, demo_showings, demo_theatres, geocode_zip, nearby,
 SRC_SCRAPE = "amctheatres.com (scrape)"
 SRC_API = "AMC API (key)"
 SRC_DEMO = "Demo data"
+SRC_UPLOAD = "Saved AMC pages (upload)"
 from planner import (DEFAULT_PREVIEW_OFFSET, Itinerary, PlanResult, Showing,
                      build_itineraries, fmt_time)
 
-st.set_page_config(page_title="AMC A-List Triple Feature Planner", page_icon="🎬", layout="wide")
+st.set_page_config(page_title="AMC A-List Feature Planner", page_icon="🎬", layout="wide")
 
 
 # ----------------------------------------------------------------- configuration
@@ -80,7 +81,19 @@ def find_theatres(zip_code: str, radius: float, key: str, source: str) -> tuple[
     return nearby(pool, zip_code, radius, origin), place
 
 
+UPLOADED: dict[str, list[Showing]] = {}  # theatre id -> showings, filled from uploaded pages
+
+
+@st.cache_data(show_spinner="Reading saved page…")
+def parse_uploaded_page(html: str) -> tuple[str, list[Showing], date | None]:
+    rows = scraper_client.parse_showtimes(html)
+    shows = [s for s in (showing_from_scrape(r) for r in rows) if s is not None]
+    return scraper_client.page_theatre_name(html), shows, scraper_client.business_day(rows)
+
+
 def get_showings(theatre: Theatre, day: date, key: str, source: str) -> list[Showing]:
+    if source == SRC_UPLOAD:
+        return UPLOADED.get(theatre.id, [])
     if source == SRC_SCRAPE:
         return scraped_showings(theatre.id, day)
     if source == SRC_DEMO:
@@ -100,9 +113,10 @@ with st.sidebar:
     entered = st.text_input("AMC vendor key", value="", type="password",
                             help="Leave blank to use AMC_VENDOR_KEY from secrets/env.")
     key = entered.strip() or key
-    sources = [SRC_SCRAPE, SRC_API, SRC_DEMO]
+    sources = [SRC_UPLOAD, SRC_SCRAPE, SRC_API, SRC_DEMO]
     source = st.radio("Showtimes from", sources, index=0,
-                      help="Scrape: reads the public amctheatres.com pages (no key needed). "
+                      help="Upload: showtimes pages you saved from amctheatres.com in your browser. "
+                           "Scrape: the app fetches amctheatres.com itself (may be blocked). "
                            "AMC API: official, needs an activated vendor key. "
                            "Demo: generated, not real.")
     if source == SRC_API and not key:
@@ -110,6 +124,11 @@ with st.sidebar:
     if source == SRC_SCRAPE:
         st.caption("Reads the public website, so it can break if AMC changes its pages.")
     demo = source == SRC_DEMO
+
+    st.subheader("Itinerary")
+    n_movies = st.radio("Movies per itinerary", [2, 3], index=1, horizontal=True,
+                        format_func=lambda n: f"{n} ({'double' if n == 2 else 'triple'} feature)")
+    FEATURE = "double feature" if n_movies == 2 else "triple feature"
 
     st.subheader("Timing rules")
     offset = st.number_input("Previews before the movie starts (min)", 0, 45,
@@ -138,7 +157,7 @@ def plan(showings: list[Showing], day: date, movies=None) -> PlanResult:
     if latest == time(23, 59):
         latest_end = datetime.combine(day + timedelta(days=1), time(4, 0))  # effectively no limit
     return build_itineraries(
-        showings, offset=offset, buffer_min=buffer_min, max_wait_min=max_wait,
+        showings, offset=offset, buffer_min=buffer_min, max_wait_min=max_wait, n_movies=n_movies,
         movies=movies, include_sold_out=include_sold_out,
         include_alist_excluded=include_excluded,
         earliest_listed=datetime.combine(day, earliest), latest_end=latest_end,
@@ -164,8 +183,8 @@ def itinerary_table(itins: list[Itinerary]) -> pd.DataFrame:
 
 
 def itinerary_detail(it: Itinerary, theatre: Theatre):
-    st.markdown(f"**Your triple feature at {theatre.name}**")
-    cols = st.columns(3)
+    st.markdown(f"**Your {FEATURE} at {theatre.name}**")
+    cols = st.columns(len(it.showings))
     for n, (col, s, start, end) in enumerate(zip(cols, it.showings, it.starts, it.ends), 1):
         with col, st.container(border=True):
             st.markdown(f"**{n}. {s.movie}**")
@@ -178,7 +197,7 @@ def itinerary_detail(it: Itinerary, theatre: Theatre):
                 st.write("⚠️ Almost full")
             if s.alist_excluded:
                 st.write("🚫 AMC marks this showtime as excluded from A-List")
-            if n < 3:
+            if n < len(it.showings):
                 st.write(f"⏳ {it.waits_min[n - 1]} min until the next movie starts")
             if s.purchase_url:
                 st.link_button("Reserve on AMC", s.purchase_url)
@@ -187,7 +206,7 @@ def itinerary_detail(it: Itinerary, theatre: Theatre):
 
 def show_results(result: PlanResult, theatre: Theatre, key_prefix: str, day: date):
     if not result.itineraries:
-        st.warning("No 3-movie itinerary fits these movies and timing rules. "
+        st.warning(f"No {n_movies}-movie itinerary fits these movies and timing rules. "
                    "Try selecting more movies, a longer wait limit, or a shorter break between movies.")
         return
     n = len(result.itineraries)
@@ -209,34 +228,69 @@ def show_results(result: PlanResult, theatre: Theatre, key_prefix: str, day: dat
 
 # -------------------------------------------------------------------------- main
 
-st.title("AMC A-List Triple Feature Planner")
-st.caption(f"Builds 3-movie days at one theatre. Movies are assumed to start {offset} minutes "
+st.title(f"AMC A-List {FEATURE.title()} Planner")
+st.caption(f"Builds {n_movies}-movie days at one theatre. Movies are assumed to start {offset} minutes "
            "after the listed showtime." + ("  •  **DEMO DATA**" if demo else ""))
 
-c1, c2 = st.columns([1, 1])
-zip_code = c1.text_input("ZIP code", value="60660", max_chars=5).strip()
-day = c2.date_input("Date", value=date.today(), min_value=date.today(),
-                    max_value=date.today() + timedelta(days=60))
+if source == SRC_UPLOAD:
+    with st.expander("How to save a showtimes page", expanded=True):
+        st.markdown(
+            "1. In your browser, open a theatre's showtimes page for the date you want, e.g. "
+            "`amctheatres.com/movie-theatres/chicago/amc-river-east-21/showtimes?date=2026-12-20`.\n"
+            "2. Press **Ctrl+S** (Cmd+S on Mac) and save it as **Webpage, HTML only** (or *Complete*).\n"
+            "3. Repeat for each theatre you want to compare, then drop all the .html files below.\n\n"
+            "Each file is one theatre on one date. The date is read from the page itself."
+        )
+    files = st.file_uploader("Saved AMC showtimes pages", type=["html", "htm"],
+                             accept_multiple_files=True)
+    if not files:
+        st.stop()
+    theatres, days, problems = [], [], []
+    for i, f in enumerate(files):
+        name, shows, page_day = parse_uploaded_page(f.getvalue().decode("utf-8", "ignore"))
+        if not shows:
+            problems.append(f.name)
+            continue
+        t = Theatre(id=f"upload-{i}", name=name, address=f.name, city="", state="",
+                    postal_code="", lat=None, lon=None)
+        UPLOADED[t.id] = shows
+        theatres.append(t)
+        days.append(page_day)
+    if problems:
+        st.warning("No showtimes found in: " + ", ".join(problems) +
+                   ". Make sure each file is a theatre's showtimes page, saved after it finished loading.")
+    if not theatres:
+        st.stop()
+    day = max(set(days), key=days.count)
+    if len(set(days)) > 1:
+        st.warning("The uploaded pages are for different dates: " +
+                   ", ".join(sorted({d.isoformat() for d in days})) + ". Each theatre uses its own page's date.")
+    st.caption(f"{len(theatres)} theatre page(s) loaded for {day:%A, %B %d}.".replace(" 0", " "))
+else:
+    c1, c2 = st.columns([1, 1])
+    zip_code = c1.text_input("ZIP code", value="60660", max_chars=5).strip()
+    day = c2.date_input("Date", value=date.today(), min_value=date.today(),
+                        max_value=date.today() + timedelta(days=60))
 
-if not (zip_code.isdigit() and len(zip_code) == 5):
-    st.info("Enter a 5-digit ZIP code to begin.")
-    st.stop()
+    if not (zip_code.isdigit() and len(zip_code) == 5):
+        st.info("Enter a 5-digit ZIP code to begin.")
+        st.stop()
 
-try:
-    theatres, place = find_theatres(zip_code, radius, key, source)
-except (AMCAPIError, scraper_client.ScrapeError) as e:
-    st.error(str(e))
-    st.stop()
-except Exception as e:
-    st.error(f"Couldn't reach AMC: {e}")
-    st.stop()
+    try:
+        theatres, place = find_theatres(zip_code, radius, key, source)
+    except (AMCAPIError, scraper_client.ScrapeError) as e:
+        st.error(str(e))
+        st.stop()
+    except Exception as e:
+        st.error(f"Couldn't reach AMC: {e}")
+        st.stop()
 
-if not theatres:
-    st.warning(f"No AMC theatres found within {radius} miles of {zip_code} ({place}). "
-               "Try a bigger radius in the sidebar.")
-    st.stop()
+    if not theatres:
+        st.warning(f"No AMC theatres found within {radius} miles of {zip_code} ({place}). "
+                   "Try a bigger radius in the sidebar.")
+        st.stop()
 
-st.caption(f"{len(theatres)} AMC theatre(s) near {zip_code} ({place}).")
+    st.caption(f"{len(theatres)} AMC theatre(s) near {zip_code} ({place}).")
 
 # ---------------------------------------------------------------- custom mode
 if mode == "Custom":
@@ -253,7 +307,7 @@ if mode == "Custom":
         st.stop()
 
     st.subheader("2 · Theatre")
-    theatre = st.selectbox("Theatre for your triple feature", checked,
+    theatre = st.selectbox(f"Theatre for your {FEATURE}", checked,
                            format_func=lambda t: t.label, key="theatre-select")
 
     try:
@@ -292,14 +346,14 @@ if mode == "Custom":
                 selected.append(m)
 
     st.subheader("4 · Itineraries")
-    if len(selected) < 3:
-        st.info("Select at least 3 movies.")
+    if len(selected) < n_movies:
+        st.info(f"Select at least {n_movies} movies.")
         st.stop()
     show_results(plan(showings, day, selected), theatre, f"custom-{theatre.id}", day)
 
 # ------------------------------------------------------------------ auto mode
 else:
-    st.subheader(f"All triple features on {day:%A, %B %d}".replace(" 0", " "))
+    st.subheader(f"All {FEATURE}s on {day:%A, %B %d}".replace(" 0", " "))
     summaries, results = [], {}
     progress = st.progress(0.0, text="Checking theatres…")
     for i, t in enumerate(theatres):
@@ -325,7 +379,7 @@ else:
 
     with_plans = [t for t in theatres if results[t.id].itineraries]
     if not with_plans:
-        st.warning("No theatre nearby has a 3-movie itinerary that fits on this date.")
+        st.warning(f"No theatre nearby has a {n_movies}-movie itinerary that fits on this date.")
         st.stop()
     theatre = st.selectbox("See every itinerary for", with_plans,
                            format_func=lambda t: f"{t.label} · {len(results[t.id].itineraries):,} itineraries",

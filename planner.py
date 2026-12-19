@@ -52,7 +52,7 @@ class Showing:
 
 @dataclass(frozen=True)
 class Itinerary:
-    showings: tuple[Showing, Showing, Showing]
+    showings: tuple[Showing, ...]
     offset: int
 
     @property
@@ -75,7 +75,7 @@ class Itinerary:
     def waits_min(self) -> list[int]:
         """Minutes between the end of one feature and the start of the next."""
         st, en = self.starts, self.ends
-        return [int((st[i + 1] - en[i]).total_seconds() // 60) for i in range(2)]
+        return [int((st[i + 1] - en[i]).total_seconds() // 60) for i in range(len(self.showings) - 1)]
 
     @property
     def total_wait_min(self) -> int:
@@ -87,8 +87,8 @@ class Itinerary:
         return int((self.finish - self.first_listed).total_seconds() // 60)
 
     @property
-    def movies(self) -> tuple[str, str, str]:
-        return tuple(s.movie for s in self.showings)  # type: ignore[return-value]
+    def movies(self) -> tuple[str, ...]:
+        return tuple(s.movie for s in self.showings)
 
 
 @dataclass
@@ -110,13 +110,16 @@ def build_itineraries(
     earliest_listed: Optional[datetime] = None,
     latest_end: Optional[datetime] = None,
     limit: int = 5000,
+    n_movies: int = 3,
 ) -> PlanResult:
-    """Return every 3-movie itinerary (3 different movies) that fits.
+    """Return every itinerary of ``n_movies`` different movies (2 or 3) that fits.
 
     Results are sorted by least total waiting, then earliest finish.
     ``limit`` caps how many itineraries are generated, to keep the UI fast;
     ``PlanResult.truncated`` tells you when the cap was hit.
     """
+    if n_movies not in (2, 3):
+        raise ValueError("n_movies must be 2 or 3")
     wanted = set(movies) if movies is not None else None
     pool = [
         s
@@ -143,15 +146,20 @@ def build_itineraries(
             yield nxt
 
     result = PlanResult(eligible_showings=len(pool))
-    for a in pool:
-        for b in successors(a, {a.movie}):
-            for c in successors(b, {a.movie, b.movie}):
-                result.itineraries.append(Itinerary((a, b, c), offset))
-                if len(result.itineraries) >= limit:
-                    result.truncated = True
-                    break
+    def extend(chain: list[Showing]) -> None:
+        if result.truncated:
+            return
+        if len(chain) == n_movies:
+            result.itineraries.append(Itinerary(tuple(chain), offset))
+            result.truncated = len(result.itineraries) >= limit
+            return
+        for nxt in successors(chain[-1], {s.movie for s in chain}):
+            extend(chain + [nxt])
             if result.truncated:
-                break
+                return
+
+    for a in pool:
+        extend([a])
         if result.truncated:
             break
 

@@ -96,3 +96,10 @@ def test_adapters():
     t = theatre_from_scrape({"marketSlug": "chicago", "slug": "amc-test-9", "longName": "AMC Test 9",
                              "distance": 3.2, "postalCode": "60611-0000", "latitude": 41.9, "longitude": -87.6})
     assert t.id == "chicago/amc-test-9" and t.postal_code == "60611" and t.distance_mi == 3.2
+
+
+def test_saved_page_helpers():
+    from scraper_client import business_day, page_theatre_name
+    page = PAGE.replace("<body>", "<head><title>AMC Test 9 Showtimes</title></head><body>", 1)
+    assert page_theatre_name(page) == "AMC Test 9"
+    assert business_day(parse_showtimes(PAGE)).isoformat() == "2026-12-20"
