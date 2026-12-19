@@ -67,7 +67,7 @@ def rt_info(title: str, summaries: bool = False):
 
     Lists and tables call this with summaries=False: built-in data, plus a quick
     score lookup for new titles. Only the itinerary cards (2-3 movies) ask for
-    summaries=True, which calls Gemini. This keeps page loads fast."""
+    summaries=True, which calls Gemini. Only the cards of a selected itinerary call this."""
     if not show_rt or rt_client.is_event_title(title):
         return None
     info = rt_builtin().get(rt_client.normalize(title))
@@ -271,9 +271,7 @@ def itinerary_table(itins: list[Itinerary]) -> pd.DataFrame:
         row = {"#": i}
         for n, (s, start, end) in enumerate(zip(it.showings, it.starts, it.ends), 1):
             fmt = f" [{s.format_label}]" if s.formats else ""
-            info = rt_info(s.movie)
-            rt = f"  {info.badge}" if info else ""
-            row[f"Movie {n}"] = f"{s.movie}{fmt}{rt}"
+            row[f"Movie {n}"] = f"{s.movie}{fmt}"
             row[f"Time {n}"] = f"{fmt_time(s.listed)} → starts {fmt_time(start)}, ends {fmt_time(end)}"
         row["Arrive by"] = fmt_time(it.first_listed)
         row["Done at"] = fmt_time(it.finish)
@@ -283,7 +281,7 @@ def itinerary_table(itins: list[Itinerary]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def itinerary_detail(it: Itinerary, theatre: Theatre):
+def itinerary_detail(it: Itinerary, theatre: Theatre, show_reviews: bool = True):
     st.markdown(f"**Your {FEATURE} at {theatre.name}**")
     cols = st.columns(len(it.showings))
     for n, (col, s, start, end) in enumerate(zip(cols, it.showings, it.starts, it.ends), 1):
@@ -300,8 +298,10 @@ def itinerary_detail(it: Itinerary, theatre: Theatre):
                 st.write("🚫 AMC marks this showtime as excluded from A-List")
             if n < len(it.showings):
                 st.write(f"⏳ {it.waits_min[n - 1]} min until the next movie starts")
-            with st.spinner("Getting reviews…"):
-                info = rt_info(s.movie, summaries=True)
+            info = None
+            if show_reviews:
+                with st.spinner("Getting reviews…"):
+                    info = rt_info(s.movie, summaries=True)
             if info:
                 st.markdown(f"**{info.badge}**  " + (f"[Rotten Tomatoes]({info.url})" if info.url else ""))
                 if info.likes:
@@ -330,8 +330,9 @@ def show_results(result: PlanResult, theatre: Theatre, key_prefix: str, day: dat
     rows = event.selection.rows if event and event.selection else []
     chosen = result.itineraries[rows[0]] if rows else result.itineraries[0]
     if not rows:
-        st.caption("Showing the top itinerary. Click a row to see another.")
-    itinerary_detail(chosen, theatre)
+        st.caption("Showing the top itinerary. Click a row to select it and see Rotten Tomatoes "
+                   "scores and reviews for each movie.")
+    itinerary_detail(chosen, theatre, show_reviews=bool(rows))
     st.download_button("Download itineraries (CSV)", df.to_csv(index=False).encode(),
                        file_name=f"amc_itineraries_{theatre.id}_{day.isoformat()}.csv",
                        mime="text/csv", key=f"{key_prefix}-csv")
@@ -521,9 +522,7 @@ if mode == "Custom":
         rt = shows[0].runtime_min
         times = ", ".join(fmt_time(s.listed) for s in shows)
         with mcols[i % 3]:
-            info = rt_info(m)
-            badge = f" · {info.badge}" if info else ""
-            if st.checkbox(f"{m} ({rt} min, {len(shows)} shows){badge}", value=True, key=mkey(m),
+            if st.checkbox(f"{m} ({rt} min, {len(shows)} shows)", value=True, key=mkey(m),
                            help=f"Showtimes: {times}"):
                 selected.append(m)
 
