@@ -166,7 +166,7 @@ def summarize(title: str, blurbs: dict[str, str], api_key: str) -> tuple[list[st
     try:
         from langchain_google_genai import ChatGoogleGenerativeAI
 
-        llm = ChatGoogleGenerativeAI(model=GEMINI_MODEL, temperature=0.7, max_tokens=None, timeout=None,
+        llm = ChatGoogleGenerativeAI(model=GEMINI_MODEL, temperature=0.7, max_tokens=None, timeout=25,
                                      max_retries=2, google_api_key=api_key)
         response = llm.invoke(_summary_prompt(title, blurbs))
         text = response.content if isinstance(response.content, str) else response.content[0]["text"]
@@ -179,13 +179,13 @@ def lookup_live(title: str, gemini_key: str = "") -> Optional[RTInfo]:
     """Search Rotten Tomatoes and read the matching movie page. None if not found or refused."""
     s = _session()
     try:
-        res = s.get(f"{SITE}/search", params={"search": normalize(title)}, timeout=20)
+        res = s.get(f"{SITE}/search", params={"search": normalize(title)}, timeout=8)
         if not res.ok:
             return None
         match = pick_match(title, parse_search(res.text))
         if not match:
             return None
-        page = s.get(match["url"], timeout=20)
+        page = s.get(match["url"], timeout=8)
         if not page.ok:
             return RTInfo(title=f"{match['title']} ({match['year']})", url=match["url"])
     except requests.RequestException:
@@ -203,7 +203,7 @@ def refresh_with_gemini(info: RTInfo, gemini_key: str) -> Optional[RTInfo]:
     if not info.url or not gemini_key:
         return None
     try:
-        page = _session().get(info.url, timeout=20)
+        page = _session().get(info.url, timeout=8)
         if not page.ok:
             return None
     except requests.RequestException:

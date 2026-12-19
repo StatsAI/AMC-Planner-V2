@@ -50,28 +50,33 @@ def rt_builtin() -> dict:
 
 
 @st.cache_data(ttl=24 * 3600, show_spinner=False)
-def rt_live_lookup(title: str, use_gemini: bool):
-    # the key is read inside, so it never becomes part of the cache key
-    return rt_client.lookup_live(title, gemini_key() if use_gemini else "")
+def rt_live_lookup(title: str):
+    """Scores only (no Gemini) for a title that isn't in rt_data.json."""
+    return rt_client.lookup_live(title, "")
 
 
 @st.cache_data(ttl=24 * 3600, show_spinner=False)
-def rt_gemini_refresh(norm_title: str):
-    # keyed by title only; the key is read inside so it never lands in the cache key
-    base = rt_builtin().get(norm_title)
-    return rt_client.refresh_with_gemini(base, gemini_key()) if base else None
+def rt_gemini_refresh(title: str, url: str, critics, audience):
+    # The Google key is read inside, so it never becomes part of the cache key.
+    base = rt_client.RTInfo(title=title, url=url, critics=critics, audience=audience)
+    return rt_client.refresh_with_gemini(base, gemini_key())
 
 
-def rt_info(title: str):
-    """RTInfo for an AMC title, or None (scores off, special event, or not found)."""
+def rt_info(title: str, summaries: bool = False):
+    """RTInfo for an AMC title, or None (scores off, special event, or not found).
+
+    Lists and tables call this with summaries=False: built-in data, plus a quick
+    score lookup for new titles. Only the itinerary cards (2-3 movies) ask for
+    summaries=True, which calls Gemini. This keeps page loads fast."""
     if not show_rt or rt_client.is_event_title(title):
         return None
-    norm = rt_client.normalize(title)
-    info = rt_builtin().get(norm)
-    if info is not None and rt_live and gemini_key():
-        info = rt_gemini_refresh(norm) or info   # falls back to the built-in summary
+    info = rt_builtin().get(rt_client.normalize(title))
     if info is None and rt_live:
-        info = rt_live_lookup(title, bool(gemini_key()))
+        info = rt_live_lookup(title)
+    if info is not None and summaries and rt_live and gemini_key() and info.url:
+        fresh = rt_gemini_refresh(info.title, info.url, info.critics, info.audience)
+        if fresh is not None:
+            info = fresh
     return info
 
 
@@ -295,7 +300,8 @@ def itinerary_detail(it: Itinerary, theatre: Theatre):
                 st.write("🚫 AMC marks this showtime as excluded from A-List")
             if n < len(it.showings):
                 st.write(f"⏳ {it.waits_min[n - 1]} min until the next movie starts")
-            info = rt_info(s.movie)
+            with st.spinner("Getting reviews…"):
+                info = rt_info(s.movie, summaries=True)
             if info:
                 st.markdown(f"**{info.badge}**  " + (f"[Rotten Tomatoes]({info.url})" if info.url else ""))
                 if info.likes:
