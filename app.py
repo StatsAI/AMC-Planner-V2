@@ -124,6 +124,13 @@ def get_showings(theatre: Theatre, day: date, key: str, source: str) -> list[Sho
     return live_showings(key, theatre.id, day)
 
 
+def clock_label(minutes: int) -> str:
+    """Minutes after midnight -> '9:30 PM'; past midnight shows '(next day)'."""
+    t = (datetime.combine(date.today(), time(0, 0)) + timedelta(minutes=minutes))
+    label = fmt_time(t)
+    return label + " (next day)" if minutes >= 24 * 60 else label
+
+
 # ---------------------------------------------------------------------- sidebar
 
 with st.sidebar:
@@ -157,16 +164,21 @@ with st.sidebar:
     offset = st.number_input("Previews before the movie starts (min)", 0, 45,
                              DEFAULT_PREVIEW_OFFSET, step=5,
                              help="A 6:00 PM showtime is treated as starting at 6:25 PM.")
-    buffer_min = st.number_input("Minimum time between movies (min)", 0, 60, 0, step=5,
+    buffer_min = st.number_input("Minimum time between movies (min)", 0, 60, 15, step=5,
                                  help="Time to walk between auditoriums, restroom, refills. "
                                       "Measured from the end of one movie to the start of the next "
                                       "movie, after its previews.")
-    max_wait = st.slider("Longest wait allowed between movies (min)", 15, 300, 120, step=15)
+    max_wait = st.slider("Longest wait allowed between movies (min)", 15, 300, 30, step=15)
     include_sold_out = st.checkbox("Include sold-out showtimes", value=False)
-    include_excluded = st.checkbox("Include showtimes AMC marks 'Excluded from A-List'", value=False,
+    include_excluded = st.checkbox("Include showtimes AMC marks 'Excluded from A-List'", value=True,
                                    help="Only the website scrape can see this label.")
-    earliest = st.time_input("Earliest showtime", value=time(9, 0), step=1800)
-    latest = st.time_input("Last movie must end by", value=time(23, 59), step=1800)
+    # Times are minutes after midnight of the chosen day; values past 1440 are after midnight.
+    earliest_opts = list(range(6 * 60, 24 * 60, 30))            # 6:00 AM – 11:30 PM
+    earliest_min = st.selectbox("Earliest showtime", earliest_opts,
+                                index=earliest_opts.index(9 * 60), format_func=clock_label)
+    latest_opts = [None] + list(range(12 * 60, 28 * 60 + 1, 30))  # 12:00 PM – 4:00 AM
+    latest_min = st.selectbox("Last movie must end by", latest_opts, index=0,
+                              format_func=lambda m: "No limit" if m is None else clock_label(m))
 
     st.subheader("Area")
     radius = st.slider("Search radius around ZIP (miles)", 1, 50, 10,
@@ -174,16 +186,13 @@ with st.sidebar:
 
 
 def plan(showings: list[Showing], day: date, movies=None) -> PlanResult:
-    latest_end = datetime.combine(day, latest)
-    if latest <= time(3, 0):  # "ends by 1 AM" means the next morning
-        latest_end += timedelta(days=1)
-    if latest == time(23, 59):
-        latest_end = datetime.combine(day + timedelta(days=1), time(4, 0))  # effectively no limit
+    start_of_day = datetime.combine(day, time(0, 0))
+    latest_end = None if latest_min is None else start_of_day + timedelta(minutes=latest_min)
     return build_itineraries(
         showings, offset=offset, buffer_min=buffer_min, max_wait_min=max_wait, n_movies=n_movies,
         movies=movies, include_sold_out=include_sold_out,
         include_alist_excluded=include_excluded,
-        earliest_listed=datetime.combine(day, earliest), latest_end=latest_end,
+        earliest_listed=start_of_day + timedelta(minutes=earliest_min), latest_end=latest_end,
     )
 
 
