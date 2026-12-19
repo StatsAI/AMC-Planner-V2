@@ -291,22 +291,19 @@ if source == SRC_UPLOAD:
                              type=["json", "html", "htm"], accept_multiple_files=True)
     if not files:
         st.stop()
-    theatres, days, problems = [], [], []
+    # (theatre name, date) -> entry; a later file replaces an earlier copy of the same page
+    loaded: dict[tuple[str, date], dict] = {}
+    problems: list[str] = []
 
-    def add_theatre(name: str, html: str, label: str, extra: dict | None = None):
+    def add_page(name: str, html: str, label: str, extra: dict | None = None):
         _, shows, page_day = parse_uploaded_page(html)
-        if not shows:
+        if not shows or page_day is None:
             problems.append(label)
             return
         extra = extra or {}
-        t = Theatre(id=f"upload-{len(UPLOADED)}", name=extra.get("name") or name,
-                    address=extra.get("address") or label, city="", state="",
-                    postal_code=str(extra.get("postalCode") or "")[:5],
-                    lat=extra.get("latitude"), lon=extra.get("longitude"),
-                    distance_mi=extra.get("distance"))
-        UPLOADED[t.id] = shows
-        theatres.append(t)
-        days.append(page_day)
+        name = extra.get("name") or name
+        loaded[(name, page_day)] = {"name": name, "shows": shows, "day": page_day, "extra": extra,
+                                    "label": label}
 
     for f in files:
         text = f.getvalue().decode("utf-8", "ignore")
@@ -321,20 +318,37 @@ if source == SRC_UPLOAD:
                 if e.get("error"):
                     problems.append(f"{label} ({e['error']})")
                 else:
-                    add_theatre(label, e.get("html", ""), label, e)
+                    add_page(label, e.get("html", ""), label, e)
         else:
-            add_theatre(scraper_client.page_theatre_name(text), text, f.name)
-    theatres.sort(key=lambda t: (t.distance_mi is None, t.distance_mi or 0))
+            add_page(scraper_client.page_theatre_name(text), text, f.name)
+
     if problems:
-        st.warning("No showtimes found for: " + ", ".join(problems) +
+        st.warning("No showtimes found for: " + ", ".join(dict.fromkeys(problems)) +
                    ". The theatre may be closed or have nothing on that date.")
-    if not theatres:
+    if not loaded:
         st.stop()
-    day = max(set(days), key=days.count)
-    if len(set(days)) > 1:
-        st.warning("The uploaded pages are for different dates: " +
-                   ", ".join(sorted({d.isoformat() for d in days})) + ". Each theatre uses its own page's date.")
-    st.caption(f"{len(theatres)} theatre page(s) loaded for {day:%A, %B %d}.".replace(" 0", " "))
+
+    all_days = sorted({e["day"] for e in loaded.values()})
+    nice = lambda d: d.strftime("%a, %b %d").replace(" 0", " ")
+    if len(all_days) > 1:
+        counts = {d: sum(1 for e in loaded.values() if e["day"] == d) for d in all_days}
+        day = st.selectbox("Date", all_days, format_func=lambda d: f"{nice(d)} · {counts[d]} theatre(s)",
+                           help="Your files cover more than one date. Pick the day to plan.")
+    else:
+        day = all_days[0]
+
+    theatres = []
+    for e in sorted((e for e in loaded.values() if e["day"] == day),
+                    key=lambda e: (e["extra"].get("distance") is None, e["extra"].get("distance") or 0, e["name"])):
+        x = e["extra"]
+        t = Theatre(id=f"upload-{len(UPLOADED)}", name=e["name"], address=x.get("address") or e["label"],
+                    city="", state="", postal_code=str(x.get("postalCode") or "")[:5],
+                    lat=x.get("latitude"), lon=x.get("longitude"), distance_mi=x.get("distance"))
+        UPLOADED[t.id] = e["shows"]
+        theatres.append(t)
+
+    st.caption(f"{len(files)} file(s) · {len(loaded)} theatre page(s) across {len(all_days)} date(s) · "
+               f"planning {len(theatres)} theatre(s) on {day:%A, %B %d}.".replace(" 0", " "))
 else:
     c1, c2 = st.columns([1, 1])
     zip_code = c1.text_input("ZIP code", value="60660", max_chars=5).strip()
