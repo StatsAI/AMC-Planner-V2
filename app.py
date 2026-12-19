@@ -7,11 +7,15 @@ or the environment). Without one, the app runs on generated demo data.
 
 from __future__ import annotations
 
+import html as html_lib
 import os
 from datetime import date, datetime, time, timedelta
+from pathlib import Path
+from urllib.parse import quote
 
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 
 import scraper_client
 from amc_client import AMCAPIError, AMCClient
@@ -79,6 +83,25 @@ def find_theatres(zip_code: str, radius: float, key: str, source: str) -> tuple[
     place = geo[2] if geo else "location not found, matching ZIP only"
     pool = demo_theatres(zip_code, origin) if source == SRC_DEMO else live_theatres(key)
     return nearby(pool, zip_code, radius, origin), place
+
+
+BOOKMARKLET_JS = Path(__file__).with_name("bookmarklet.js")
+
+
+def bookmarklet_url() -> str:
+    """bookmarklet.js as a javascript: URL (comments and indentation stripped)."""
+    src = BOOKMARKLET_JS.read_text(encoding="utf-8")
+    lines = [ln.strip() for ln in src.splitlines() if ln.strip() and not ln.strip().startswith("//")]
+    return "javascript:" + quote(" ".join(lines), safe="(){}[];,.:=!&|?<>+-*/'\"$_ ")
+
+
+def bookmarklet_link_html() -> str:
+    href = html_lib.escape(bookmarklet_url(), quote=True)
+    return (f'<a href="{href}" onclick="alert(\'Drag this button to your bookmarks bar, '
+            f'then click it while on amctheatres.com.\');return false;" '
+            'style="display:inline-block;padding:8px 16px;border-radius:999px;background:#e21836;'
+            'color:#fff;font:600 14px system-ui,sans-serif;text-decoration:none;cursor:grab">'
+            '🎬 AMC Showtimes</a>')
 
 
 UPLOADED: dict[str, list[Showing]] = {}  # theatre id -> showings, filled from uploaded pages
@@ -233,32 +256,69 @@ st.caption(f"Builds {n_movies}-movie days at one theatre. Movies are assumed to 
            "after the listed showtime." + ("  •  **DEMO DATA**" if demo else ""))
 
 if source == SRC_UPLOAD:
-    with st.expander("How to save a showtimes page", expanded=True):
+    with st.expander("Get showtimes automatically (one-click bookmark)", expanded=True):
         st.markdown(
-            "1. In your browser, open a theatre's showtimes page for the date you want, e.g. "
-            "`amctheatres.com/movie-theatres/chicago/amc-river-east-21/showtimes?date=2026-12-20`.\n"
-            "2. Press **Ctrl+S** (Cmd+S on Mac) and save it as **Webpage, HTML only** (or *Complete*).\n"
-            "3. Repeat for each theatre you want to compare, then drop all the .html files below.\n\n"
-            "Each file is one theatre on one date. The date is read from the page itself."
+            "**One-time setup:** drag this button to your browser's bookmarks bar "
+            "(show the bar with Ctrl+Shift+B / Cmd+Shift+B):"
         )
-    files = st.file_uploader("Saved AMC showtimes pages", type=["html", "htm"],
-                             accept_multiple_files=True)
+        if hasattr(st, "iframe"):  # Streamlit 1.5x+; our own static HTML, not user input
+            st.iframe(bookmarklet_link_html(), height=56)
+        else:
+            components.html(bookmarklet_link_html(), height=56)
+        st.markdown(
+            "**Each time:**\n"
+            "1. Open any page on **amctheatres.com** and click the **AMC Showtimes** bookmark.\n"
+            "2. Enter your ZIP and date, click **Find theatres**, tick the theatres, and click "
+            "**Get showtimes & download file**.\n"
+            "3. Drop the downloaded `amc_showtimes_<date>.json` below.\n\n"
+            "It runs in your own browser tab, fetching one theatre at a time."
+        )
+        with st.popover("Can't drag the button?"):
+            st.markdown("Create a new bookmark, name it **AMC Showtimes**, and paste this as its URL. "
+                        "Or paste `bookmarklet.js` into the browser console on amctheatres.com.")
+            st.code(bookmarklet_url(), language=None, wrap_lines=True)
+        st.caption("Pages you saved yourself with Ctrl+S (.html) also work.")
+    files = st.file_uploader("Showtimes file from the bookmark (.json) or saved pages (.html)",
+                             type=["json", "html", "htm"], accept_multiple_files=True)
     if not files:
         st.stop()
     theatres, days, problems = [], [], []
-    for i, f in enumerate(files):
-        name, shows, page_day = parse_uploaded_page(f.getvalue().decode("utf-8", "ignore"))
+
+    def add_theatre(name: str, html: str, label: str, extra: dict | None = None):
+        _, shows, page_day = parse_uploaded_page(html)
         if not shows:
-            problems.append(f.name)
-            continue
-        t = Theatre(id=f"upload-{i}", name=name, address=f.name, city="", state="",
-                    postal_code="", lat=None, lon=None)
+            problems.append(label)
+            return
+        extra = extra or {}
+        t = Theatre(id=f"upload-{len(UPLOADED)}", name=extra.get("name") or name,
+                    address=extra.get("address") or label, city="", state="",
+                    postal_code=str(extra.get("postalCode") or "")[:5],
+                    lat=extra.get("latitude"), lon=extra.get("longitude"),
+                    distance_mi=extra.get("distance"))
         UPLOADED[t.id] = shows
         theatres.append(t)
         days.append(page_day)
+
+    for f in files:
+        text = f.getvalue().decode("utf-8", "ignore")
+        if f.name.lower().endswith(".json"):
+            try:
+                _, entries = scraper_client.load_bundle(text)
+            except Exception as e:
+                st.error(f"{f.name}: {e}")
+                continue
+            for e in entries:
+                label = e.get("name") or e.get("slug") or "theatre"
+                if e.get("error"):
+                    problems.append(f"{label} ({e['error']})")
+                else:
+                    add_theatre(label, e.get("html", ""), label, e)
+        else:
+            add_theatre(scraper_client.page_theatre_name(text), text, f.name)
+    theatres.sort(key=lambda t: (t.distance_mi is None, t.distance_mi or 0))
     if problems:
-        st.warning("No showtimes found in: " + ", ".join(problems) +
-                   ". Make sure each file is a theatre's showtimes page, saved after it finished loading.")
+        st.warning("No showtimes found for: " + ", ".join(problems) +
+                   ". The theatre may be closed or have nothing on that date.")
     if not theatres:
         st.stop()
     day = max(set(days), key=days.count)

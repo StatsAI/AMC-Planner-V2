@@ -103,3 +103,12 @@ def test_saved_page_helpers():
     page = PAGE.replace("<body>", "<head><title>AMC Test 9 Showtimes</title></head><body>", 1)
     assert page_theatre_name(page) == "AMC Test 9"
     assert business_day(parse_showtimes(PAGE)).isoformat() == "2026-12-20"
+
+
+def test_bundle():
+    import json
+    from scraper_client import load_bundle
+    day, ts = load_bundle(json.dumps({"kind": "amc-alist-showtimes", "version": 1, "date": "2026-12-20",
+                                      "theatres": [{"name": "AMC Test 9", "slug": "amc-test-9",
+                                                    "marketSlug": "chicago", "html": PAGE}]}))
+    assert day == "2026-12-20" and len(parse_showtimes(ts[0]["html"])) == 5

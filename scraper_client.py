@@ -195,3 +195,16 @@ def business_day(rows: list[dict]) -> Optional[date]:
     """The date a page is for. Shows before 4 AM count toward the previous day."""
     days = [(r["local"] - timedelta(hours=4)).date() for r in rows]
     return max(set(days), key=days.count) if days else None
+
+
+# -------------------------------------------- bundle from the browser bookmark
+
+def load_bundle(text: str) -> tuple[Optional[str], list[dict]]:
+    """Read the amc_showtimes_<date>.json file made by bookmarklet.js.
+    Returns (date string, theatre entries). Each entry keeps the page HTML
+    under "html", or an "error" message if that theatre couldn't be fetched."""
+    import json
+    data = json.loads(text)
+    if not isinstance(data, dict) or data.get("kind") != "amc-alist-showtimes":
+        raise ScrapeError("This JSON file wasn't made by the AMC Showtimes bookmark.")
+    return data.get("date"), list(data.get("theatres") or [])
