@@ -328,11 +328,13 @@ def show_results(result: PlanResult, theatre: Theatre, key_prefix: str, day: dat
                          on_select="rerun", selection_mode="single-row",
                          key=f"{key_prefix}-table", height=min(420, 38 + 35 * len(df)))
     rows = event.selection.rows if event and event.selection else []
+    only_one = len(result.itineraries) == 1
+    selected = bool(rows) or only_one   # a single itinerary counts as selected
     chosen = result.itineraries[rows[0]] if rows else result.itineraries[0]
-    if not rows:
+    if not selected:
         st.caption("Showing the top itinerary. Click a row to select it and see Rotten Tomatoes "
                    "scores and reviews for each movie.")
-    itinerary_detail(chosen, theatre, show_reviews=bool(rows))
+    itinerary_detail(chosen, theatre, show_reviews=selected)
     st.download_button("Download itineraries (CSV)", df.to_csv(index=False).encode(),
                        file_name=f"amc_itineraries_{theatre.id}_{day.isoformat()}.csv",
                        mime="text/csv", key=f"{key_prefix}-csv")
