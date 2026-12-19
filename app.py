@@ -308,6 +308,8 @@ def itinerary_detail(it: Itinerary, theatre: Theatre, show_reviews: bool = True)
                     st.markdown("👍 " + "; ".join(info.likes))
                 if info.dislikes:
                     st.markdown("👎 " + "; ".join(info.dislikes))
+                elif info.likes:
+                    st.markdown("👎 No common complaints in the reviews")
                 if info.likes or info.dislikes:
                     st.caption("Summary by Gemini" if info.summary_by == "Gemini" else "Built-in summary")
             if s.purchase_url:

@@ -148,8 +148,10 @@ def _summary_prompt(title: str, blurbs: dict[str, str]) -> str:
     return (
         f"Here are the critics' and audience consensus blurbs for the movie {title!r}:\n\n"
         + "\n".join(f"- {k}: {v}" for k, v in blurbs.items())
-        + "\n\nIn your own words (never quote the blurbs), give at most 2 things people liked and at most "
-          "2 things they disliked, each under 10 words. Reply with JSON only: "
+        + "\n\nIn your own words (never quote the blurbs), give 1-2 things people liked and 1-2 things "
+          "they disliked, each under 10 words. Count any drawback, reservation or 'but' in the blurbs as a "
+          "dislike (for example a slow pace, a heavy tone or a familiar story). Only if the blurbs mention no "
+          "drawback at all, return an empty dislikes list; never invent one. Reply with JSON only: "
           '{"likes": [...], "dislikes": [...]}'
     )
 
