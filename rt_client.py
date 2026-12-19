@@ -5,9 +5,9 @@ Order of lookup:
 1. rt_data.json, shipped with the app (scores + hand-written summaries).
 2. Live: rottentomatoes.com search page -> movie page, whose
    <script id="media-scorecard-json"> holds both scores.
-3. Optional: if ANTHROPIC_API_KEY is set, Claude writes 1-2 short likes and
-   dislikes in its own words from the page's consensus blurbs. The blurbs
-   themselves are never shown.
+3. Gemini (gemini-robotics-er-2-preview via langchain_google_genai, key in
+   st.secrets["openai_api_key"]) writes 1-2 short likes and dislikes in its
+   own words from the page's consensus blurbs. The blurbs are never shown.
 
 Live lookups fail quietly (scores show as "—") if the site refuses the request.
 """
@@ -37,6 +37,7 @@ class RTInfo:
     audience: Optional[int] = None
     likes: list[str] = field(default_factory=list)
     dislikes: list[str] = field(default_factory=list)
+    summary_by: str = "built-in"   # "built-in" or "Gemini"
 
     @property
     def badge(self) -> str:
@@ -139,34 +140,42 @@ def parse_movie_page(html: str) -> tuple[Optional[int], Optional[int], dict[str,
     return critics, audience, blurbs
 
 
-def summarize_with_claude(title: str, blurbs: dict[str, str], api_key: str) -> tuple[list[str], list[str]]:
-    """Ask Claude for short likes/dislikes in its own words. Returns ([], []) on any problem."""
-    if not blurbs or not api_key:
-        return [], []
-    prompt = (
+# Same model and client as the StatsAI image-search app (streamlit_image_search_db).
+GEMINI_MODEL = "gemini-robotics-er-2-preview"
+
+
+def _summary_prompt(title: str, blurbs: dict[str, str]) -> str:
+    return (
         f"Here are the critics' and audience consensus blurbs for the movie {title!r}:\n\n"
         + "\n".join(f"- {k}: {v}" for k, v in blurbs.items())
         + "\n\nIn your own words (never quote the blurbs), give at most 2 things people liked and at most "
           "2 things they disliked, each under 10 words. Reply with JSON only: "
           '{"likes": [...], "dislikes": [...]}'
     )
+
+
+def _parse_summary(text: str) -> tuple[list[str], list[str]]:
+    data = json.loads(text[text.find("{"): text.rfind("}") + 1])
+    return [str(x) for x in data.get("likes", [])][:2], [str(x) for x in data.get("dislikes", [])][:2]
+
+
+def summarize(title: str, blurbs: dict[str, str], api_key: str) -> tuple[list[str], list[str]]:
+    """Short likes/dislikes written by Gemini. Returns ([], []) without a key or on any problem."""
+    if not blurbs or not api_key:
+        return [], []
     try:
-        r = requests.post(
-            "https://api.anthropic.com/v1/messages",
-            headers={"x-api-key": api_key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
-            json={"model": "claude-haiku-5-5", "max_tokens": 200,
-                  "messages": [{"role": "user", "content": prompt}]},
-            timeout=30,
-        )
-        r.raise_for_status()
-        text = "".join(b.get("text", "") for b in r.json().get("content", []))
-        data = json.loads(text[text.find("{"): text.rfind("}") + 1])
-        return [str(x) for x in data.get("likes", [])][:2], [str(x) for x in data.get("dislikes", [])][:2]
+        from langchain_google_genai import ChatGoogleGenerativeAI
+
+        llm = ChatGoogleGenerativeAI(model=GEMINI_MODEL, temperature=0.7, max_tokens=None, timeout=None,
+                                     max_retries=2, google_api_key=api_key)
+        response = llm.invoke(_summary_prompt(title, blurbs))
+        text = response.content if isinstance(response.content, str) else response.content[0]["text"]
+        return _parse_summary(text)
     except Exception:
         return [], []
 
 
-def lookup_live(title: str, anthropic_key: str = "") -> Optional[RTInfo]:
+def lookup_live(title: str, gemini_key: str = "") -> Optional[RTInfo]:
     """Search Rotten Tomatoes and read the matching movie page. None if not found or refused."""
     s = _session()
     try:
@@ -182,6 +191,28 @@ def lookup_live(title: str, anthropic_key: str = "") -> Optional[RTInfo]:
     except requests.RequestException:
         return None
     critics, audience, blurbs = parse_movie_page(page.text)
-    likes, dislikes = summarize_with_claude(match["title"], blurbs, anthropic_key)
+    likes, dislikes = summarize(match["title"], blurbs, gemini_key)
     return RTInfo(title=f"{match['title']} ({match['year']})", url=match["url"], critics=critics,
-                  audience=audience, likes=likes, dislikes=dislikes)
+                  audience=audience, likes=likes, dislikes=dislikes,
+                  summary_by="Gemini" if (likes or dislikes) else "built-in")
+
+
+def refresh_with_gemini(info: RTInfo, gemini_key: str) -> Optional[RTInfo]:
+    """Re-read a known movie page: fresh scores, and likes/dislikes written by Gemini.
+    None if the page can't be read or Gemini returns nothing (caller keeps the built-in entry)."""
+    if not info.url or not gemini_key:
+        return None
+    try:
+        page = _session().get(info.url, timeout=20)
+        if not page.ok:
+            return None
+    except requests.RequestException:
+        return None
+    critics, audience, blurbs = parse_movie_page(page.text)
+    likes, dislikes = summarize(info.title, blurbs, gemini_key)
+    if not (likes or dislikes):
+        return None
+    return RTInfo(title=info.title, url=info.url,
+                  critics=critics if critics is not None else info.critics,
+                  audience=audience if audience is not None else info.audience,
+                  likes=likes, dislikes=dislikes, summary_by="Gemini")

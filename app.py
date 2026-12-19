@@ -36,12 +36,12 @@ st.set_page_config(page_title="AMC A-List Feature Planner", page_icon="🎬", la
 
 # ----------------------------------------------------------------- configuration
 
-def anthropic_key() -> str:
+def gemini_key() -> str:
+    """Google API key, stored the same way as in the image-search app: st.secrets["openai_api_key"]."""
     try:
-        key = st.secrets.get("ANTHROPIC_API_KEY", "")
+        return str(st.secrets.get("openai_api_key", "")).strip()
     except Exception:
-        key = ""
-    return key or os.environ.get("ANTHROPIC_API_KEY", "")
+        return ""
 
 
 @st.cache_data(show_spinner=False)
@@ -50,17 +50,28 @@ def rt_builtin() -> dict:
 
 
 @st.cache_data(ttl=24 * 3600, show_spinner=False)
-def rt_live_lookup(title: str, has_key: bool):
-    return rt_client.lookup_live(title, anthropic_key() if has_key else "")
+def rt_live_lookup(title: str, use_gemini: bool):
+    # the key is read inside, so it never becomes part of the cache key
+    return rt_client.lookup_live(title, gemini_key() if use_gemini else "")
+
+
+@st.cache_data(ttl=24 * 3600, show_spinner=False)
+def rt_gemini_refresh(norm_title: str):
+    # keyed by title only; the key is read inside so it never lands in the cache key
+    base = rt_builtin().get(norm_title)
+    return rt_client.refresh_with_gemini(base, gemini_key()) if base else None
 
 
 def rt_info(title: str):
     """RTInfo for an AMC title, or None (scores off, special event, or not found)."""
     if not show_rt or rt_client.is_event_title(title):
         return None
-    info = rt_builtin().get(rt_client.normalize(title))
+    norm = rt_client.normalize(title)
+    info = rt_builtin().get(norm)
+    if info is not None and rt_live and gemini_key():
+        info = rt_gemini_refresh(norm) or info   # falls back to the built-in summary
     if info is None and rt_live:
-        info = rt_live_lookup(title, bool(anthropic_key()))
+        info = rt_live_lookup(title, bool(gemini_key()))
     return info
 
 
@@ -222,9 +233,14 @@ with st.sidebar:
 
     st.subheader("Rotten Tomatoes")
     show_rt = st.checkbox("Show critic 🍅 and audience 🍿 scores", value=True)
-    rt_live = st.checkbox("Look up movies that aren't in the built-in list", value=True, disabled=not show_rt,
-                          help="Reads rottentomatoes.com. Adds likes/dislikes too if ANTHROPIC_API_KEY is set "
-                               "in secrets.")
+    rt_live = st.checkbox("Live lookups (fresh scores + Gemini summaries)", value=True, disabled=not show_rt,
+                          help="Reads rottentomatoes.com. With openai_api_key (your Google key) in secrets, "
+                               "Gemini writes the likes/dislikes for every movie, demo movies included; "
+                               "if a page can't be read, the built-in summary is used.")
+    if show_rt and rt_live:
+        st.caption(f"Review summaries: Gemini · {rt_client.GEMINI_MODEL} (built-in as fallback)" if gemini_key()
+                   else "Review summaries: built-in. Add your Google key as openai_api_key in secrets "
+                        "to have Gemini write them.")
 
     st.subheader("Area")
     radius = st.slider("Search radius around ZIP (miles)", 1, 50, 10,
@@ -286,6 +302,8 @@ def itinerary_detail(it: Itinerary, theatre: Theatre):
                     st.markdown("👍 " + "; ".join(info.likes))
                 if info.dislikes:
                     st.markdown("👎 " + "; ".join(info.dislikes))
+                if info.likes or info.dislikes:
+                    st.caption("Summary by Gemini" if info.summary_by == "Gemini" else "Built-in summary")
             if s.purchase_url:
                 st.link_button("Reserve on AMC", s.purchase_url)
     st.caption("Reserve each showtime with A-List in the AMC app or on amctheatres.com.")
