@@ -25,3 +25,9 @@ pip install -r requirements.txt
 streamlit run app.py
 pytest tests        # planner unit tests
 ```
+
+## Rotten Tomatoes scores
+Each movie shows its critic score (🍅 Tomatometer) and audience score (🍿 Popcornmeter) in the movie checklist and the itinerary table. Each itinerary card also shows short likes (👍) and dislikes (👎) and links to the Rotten Tomatoes page.
+- `rt_data.json` holds scores checked on Dec 19, 2026 for every demo movie, plus short likes/dislikes written in our own words (not Rotten Tomatoes text).
+- Other titles are looked up live on rottentomatoes.com (`rt_client.py`). If you add `ANTHROPIC_API_KEY` to your secrets, Claude also writes 1–2 short likes and dislikes for them. If the site refuses the request, scores show as "—".
+- Mystery screenings like "AMC Scream Unseen" are skipped. Turn scores off in the sidebar under "Rotten Tomatoes".

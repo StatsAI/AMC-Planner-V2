@@ -17,6 +17,7 @@ import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
 
+import rt_client
 import scraper_client
 from amc_client import AMCAPIError, AMCClient
 from data import (Theatre, geocode_zip, load_sample, nearby,
@@ -34,6 +35,34 @@ st.set_page_config(page_title="AMC A-List Feature Planner", page_icon="🎬", la
 
 
 # ----------------------------------------------------------------- configuration
+
+def anthropic_key() -> str:
+    try:
+        key = st.secrets.get("ANTHROPIC_API_KEY", "")
+    except Exception:
+        key = ""
+    return key or os.environ.get("ANTHROPIC_API_KEY", "")
+
+
+@st.cache_data(show_spinner=False)
+def rt_builtin() -> dict:
+    return rt_client.load_builtin()
+
+
+@st.cache_data(ttl=24 * 3600, show_spinner=False)
+def rt_live_lookup(title: str, has_key: bool):
+    return rt_client.lookup_live(title, anthropic_key() if has_key else "")
+
+
+def rt_info(title: str):
+    """RTInfo for an AMC title, or None (scores off, special event, or not found)."""
+    if not show_rt or rt_client.is_event_title(title):
+        return None
+    info = rt_builtin().get(rt_client.normalize(title))
+    if info is None and rt_live:
+        info = rt_live_lookup(title, bool(anthropic_key()))
+    return info
+
 
 def configured_key() -> str:
     try:
@@ -191,6 +220,12 @@ with st.sidebar:
     latest_min = st.selectbox("Last movie must end by", latest_opts, index=0,
                               format_func=lambda m: "No limit" if m is None else clock_label(m))
 
+    st.subheader("Rotten Tomatoes")
+    show_rt = st.checkbox("Show critic 🍅 and audience 🍿 scores", value=True)
+    rt_live = st.checkbox("Look up movies that aren't in the built-in list", value=True, disabled=not show_rt,
+                          help="Reads rottentomatoes.com. Adds likes/dislikes too if ANTHROPIC_API_KEY is set "
+                               "in secrets.")
+
     st.subheader("Area")
     radius = st.slider("Search radius around ZIP (miles)", 1, 50, 10,
                        help="Theatres inside the ZIP are always included.")
@@ -215,7 +250,9 @@ def itinerary_table(itins: list[Itinerary]) -> pd.DataFrame:
         row = {"#": i}
         for n, (s, start, end) in enumerate(zip(it.showings, it.starts, it.ends), 1):
             fmt = f" [{s.format_label}]" if s.formats else ""
-            row[f"Movie {n}"] = f"{s.movie}{fmt}"
+            info = rt_info(s.movie)
+            rt = f"  {info.badge}" if info else ""
+            row[f"Movie {n}"] = f"{s.movie}{fmt}{rt}"
             row[f"Time {n}"] = f"{fmt_time(s.listed)} → starts {fmt_time(start)}, ends {fmt_time(end)}"
         row["Arrive by"] = fmt_time(it.first_listed)
         row["Done at"] = fmt_time(it.finish)
@@ -242,6 +279,13 @@ def itinerary_detail(it: Itinerary, theatre: Theatre):
                 st.write("🚫 AMC marks this showtime as excluded from A-List")
             if n < len(it.showings):
                 st.write(f"⏳ {it.waits_min[n - 1]} min until the next movie starts")
+            info = rt_info(s.movie)
+            if info:
+                st.markdown(f"**{info.badge}**  " + (f"[Rotten Tomatoes]({info.url})" if info.url else ""))
+                if info.likes:
+                    st.markdown("👍 " + "; ".join(info.likes))
+                if info.dislikes:
+                    st.markdown("👎 " + "; ".join(info.dislikes))
             if s.purchase_url:
                 st.link_button("Reserve on AMC", s.purchase_url)
     st.caption("Reserve each showtime with A-List in the AMC app or on amctheatres.com.")
@@ -453,7 +497,9 @@ if mode == "Custom":
         rt = shows[0].runtime_min
         times = ", ".join(fmt_time(s.listed) for s in shows)
         with mcols[i % 3]:
-            if st.checkbox(f"{m} ({rt} min, {len(shows)} shows)", value=True, key=mkey(m),
+            info = rt_info(m)
+            badge = f" · {info.badge}" if info else ""
+            if st.checkbox(f"{m} ({rt} min, {len(shows)} shows){badge}", value=True, key=mkey(m),
                            help=f"Showtimes: {times}"):
                 selected.append(m)
 
