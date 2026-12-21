@@ -104,14 +104,20 @@ def parse_money(field: Optional[str]) -> Optional[float]:
 
 
 def parse_release(field: Optional[str]) -> Optional[date]:
-    """Last date in {{Film date|...}} — the wide release when a premiere is listed first."""
+    """The US wide release from {{Film date|...}} when one is labeled "United States";
+    otherwise the last date listed (the wide release usually follows the premiere)."""
     s = _clean(field or "")
-    nums = re.findall(r"\|\s*((?:19|20)\d\d)\s*\|\s*(\d{1,2})\s*\|\s*(\d{1,2})\b", s)
-    for y, m, d in reversed(nums):
+    found = []
+    for m in re.finditer(r"\|\s*((?:19|20)\d\d)\s*\|\s*(\d{1,2})\s*\|\s*(\d{1,2})\s*(?:\|\s*([^|}]*))?", s):
         try:
-            return date(int(y), int(m), int(d))
+            found.append((date(int(m.group(1)), int(m.group(2)), int(m.group(3))), (m.group(4) or "").strip()))
         except ValueError:
             continue
+    us = [d for d, label in found if "united states" in label.lower()]
+    if us:
+        return us[0]
+    if found:
+        return found[-1][0]
     m = re.search(r"\b((?:19|20)\d\d)\b", s)
     return date(int(m.group(1)), 1, 1) if m else None
 

@@ -120,21 +120,31 @@ PREMIUM_FORMAT_WORDS = ("IMAX", "Dolby", "3D", "PRIME", "Laser", "ScreenX", "4DX
 
 # ------------------------------------------------------------------ sample
 
-def load_sample(path) -> list[tuple[str, date, list[Showing], dict]]:
+def _sample_theatre(t: dict) -> tuple[list[Showing], dict]:
+    shows = [Showing(showtime_id=s["id"], movie=s["movie"], listed=datetime.fromisoformat(s["listed"]),
+                     runtime_min=s["runtime"], formats=tuple(s["formats"]), sold_out=s["sold_out"],
+                     purchase_url=s["url"], rating=s["rating"], alist_excluded=s["alist_excluded"],
+                     almost_full=s["almost_full"]) for s in t["showings"]]
+    extra = {k: t.get(k) for k in ("name", "distance", "address", "postalCode", "latitude", "longitude")}
+    return shows, extra
+
+
+def load_sample(path) -> list[tuple[str, str, date, list[Showing], dict]]:
     """Built-in demo: real showtimes pre-parsed from pages saved with the bookmark.
-    Returns (theatre name, date, showings, theatre details) per theatre page."""
+    Returns (region, theatre name, date, showings, theatre details) per theatre page.
+    Version 2 files group theatres by region (e.g. Chicago, Philadelphia); older files
+    have a single unnamed region."""
     import json
     data = json.loads(open(path, encoding="utf-8").read())
+    regions = data.get("regions") or {"Demo": {"days": data.get("days", {})}}
     out = []
-    for day_str, theatres in data["days"].items():
-        day = date.fromisoformat(day_str)
-        for t in theatres:
-            shows = [Showing(showtime_id=s["id"], movie=s["movie"], listed=datetime.fromisoformat(s["listed"]),
-                             runtime_min=s["runtime"], formats=tuple(s["formats"]), sold_out=s["sold_out"],
-                             purchase_url=s["url"], rating=s["rating"], alist_excluded=s["alist_excluded"],
-                             almost_full=s["almost_full"]) for s in t["showings"]]
-            extra = {k: t.get(k) for k in ("name", "distance", "address", "postalCode", "latitude", "longitude")}
-            out.append((t["name"], day, shows, extra))
+    for region, r in regions.items():
+        for day_str, theatres in r.get("days", {}).items():
+            day = date.fromisoformat(day_str)
+            for t in theatres:
+                shows, extra = _sample_theatre(t)
+                if shows:
+                    out.append((region, t["name"], day, shows, extra))
     return out
 
 

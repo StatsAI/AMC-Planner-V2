@@ -412,9 +412,9 @@ st.caption(("Finds every showing that fits your timing rules." if n_movies == 1 
            "after the listed showtime.")
 
 if source == SRC_DEMO:
-    st.info("**Demo:** real showtimes saved from amctheatres.com for AMC Village Crossing 18, AMC NEWCITY 14 "
-            "and AMC River East 21, Dec 19–22, 2026. Pick a date below. To plan other days or theatres, "
-            "choose **Saved AMC pages (upload)** in the sidebar.")
+    st.info("**Demo:** real showtimes saved from amctheatres.com for Chicago (5 theatres near 60660) and "
+            "Philadelphia (2 theatres near 19103), Dec 21–26, 2026. Pick a city and date below. To plan other "
+            "days or theatres, choose **Saved AMC pages (upload)** in the sidebar.")
 
 if source == SRC_UPLOAD:
     with st.expander("Get showtimes automatically (one-click bookmark)", expanded=True):
@@ -465,9 +465,13 @@ if source in (SRC_UPLOAD, SRC_DEMO):
                      "Upload it to your repo next to app.py (or in a sample_data folder) and redeploy, "
                      "or choose **Saved AMC pages (upload)** in the sidebar.")
             st.stop()
-        for name, page_day, shows, extra in sample_pages():
-            loaded[(name, page_day)] = {"name": name, "shows": shows, "day": page_day, "extra": extra,
-                                        "label": name}
+        pages = sample_pages()
+        regions = list(dict.fromkeys(p[0] for p in pages))
+        region = st.selectbox("City", regions, key="demo-region") if len(regions) > 1 else regions[0]
+        for reg, name, page_day, shows, extra in pages:
+            if reg == region:
+                loaded[(name, page_day)] = {"name": name, "shows": shows, "day": page_day, "extra": extra,
+                                            "label": name}
         files = []
 
     for f in files:

@@ -1,6 +1,6 @@
 {
  "kind": "amc-alist-boxoffice",
- "as_of": "2026-12-20",
+ "as_of": "2026-12-21",
  "source": "Wikipedia film infoboxes (worldwide gross, production budget)",
  "movies": {
   "all of a sudden": {
@@ -128,6 +128,48 @@
    "budget": 17500000.0,
    "gross": 23100000.0,
    "released": "2026-12-11"
+  },
+  "dada": {
+   "wiki": "Dada (2026 film)",
+   "budget": null,
+   "gross": null,
+   "released": "2026-12-24"
+  },
+  "jumanji open world": {
+   "wiki": "Jumanji: Open World",
+   "budget": null,
+   "gross": null,
+   "released": "2026-12-25"
+  },
+  "king": {
+   "wiki": "King (2026 film)",
+   "budget": null,
+   "gross": null,
+   "released": "2026-12-24"
+  },
+  "mr irrelevant": {
+   "wiki": "Mr. Irrelevant (film)",
+   "budget": 30000000.0,
+   "gross": null,
+   "released": "2026-12-25"
+  },
+  "the cat in the hat": {
+   "wiki": "The Cat in the Hat (2026 film)",
+   "budget": 89000000.0,
+   "gross": 95000000.0,
+   "released": "2026-11-06"
+  },
+  "the debut": {
+   "wiki": "The Debut (2026 film)",
+   "budget": null,
+   "gross": 1000000.0,
+   "released": "2026-12-11"
+  },
+  "werwulf": {
+   "wiki": "Werwulf",
+   "budget": null,
+   "gross": null,
+   "released": "2026-12-25"
   }
  }
 }

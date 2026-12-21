@@ -1,6 +1,6 @@
 {
  "kind": "amc-alist-rt",
- "note": "Scores from rottentomatoes.com, checked Dec 19, 2026. Likes/dislikes are short original summaries, not Rotten Tomatoes text.",
+ "note": "Scores from rottentomatoes.com, checked Dec 19 and Dec 21, 2026. Likes/dislikes are short original summaries, not Rotten Tomatoes text.",
  "movies": {
   "all of a sudden": {
    "title": "All of a Sudden",
@@ -255,6 +255,71 @@
     "Momentum fades toward the end",
     "Dark violence overshadows the familiar story"
    ]
+  },
+  "dada": {
+   "title": "Dada (2026)",
+   "url": "https://www.rottentomatoes.com/m/dada_2026",
+   "critics": null,
+   "audience": null,
+   "likes": [],
+   "dislikes": []
+  },
+  "jumanji open world": {
+   "title": "Jumanji: Open World",
+   "url": "https://www.rottentomatoes.com/m/jumanji_open_world",
+   "critics": null,
+   "audience": null,
+   "likes": [],
+   "dislikes": []
+  },
+  "king": {
+   "title": "King (2026)",
+   "url": "https://www.rottentomatoes.com/m/king_2",
+   "critics": null,
+   "audience": null,
+   "likes": [],
+   "dislikes": []
+  },
+  "mr irrelevant": {
+   "title": "Mr. Irrelevant",
+   "url": "https://www.rottentomatoes.com/m/mr_irrelevant_2026",
+   "critics": 79,
+   "audience": null,
+   "likes": [],
+   "dislikes": []
+  },
+  "the cat in the hat": {
+   "title": "The Cat in the Hat (2026)",
+   "url": "https://www.rottentomatoes.com/m/the_cat_in_the_hat",
+   "critics": 49,
+   "audience": 87,
+   "likes": [
+    "Playful mischief and lots of energy",
+    "Warmhearted take on the Dr. Seuss book"
+   ],
+   "dislikes": [
+    "Frantic pace",
+    "Stakes feel too big for the story"
+   ]
+  },
+  "the debut": {
+   "title": "The Debut (2026)",
+   "url": "https://www.rottentomatoes.com/m/the_debut_2026",
+   "critics": 91,
+   "audience": 80,
+   "likes": [
+    "Julianne Moore and Paul Giamatti at their best",
+    "Sharp, funny jabs at community theater"
+   ],
+   "dislikes": []
+  },
+  "werwulf": {
+   "title": "Werwulf",
+   "url": "https://www.rottentomatoes.com/m/werwulf",
+   "critics": null,
+   "audience": null,
+   "likes": [],
+   "dislikes": []
   }
  }
 }
