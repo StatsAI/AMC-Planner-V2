@@ -1,6 +1,6 @@
 # AMC A-List Double / Triple Feature Planner — v2
 
-A Streamlit app that builds 2- or 3-movie itineraries (double or triple features) at a single AMC theatre. Choose the size under "Movies per itinerary" in the sidebar.
+A Streamlit app that plans a single movie, a double feature or a triple feature at one AMC theatre. Choose the size under "Movies per itinerary" in the sidebar.
 
 ## Modes
 - **Custom**: enter a ZIP and date. Check which nearby theatres to consider, pick one from the dropdown, check the movies you're willing to see (at least 3). You get every valid 3-movie plan.
@@ -31,3 +31,10 @@ Each movie shows its critic score (🍅 Tomatometer) and audience score (🍿 Po
 - `rt_data.json` holds scores checked on Dec 19, 2026 for every demo movie, plus short likes/dislikes written in our own words (not Rotten Tomatoes text).
 - Other titles are looked up live on rottentomatoes.com (`rt_client.py`). Gemini (`gemini-robotics-er-2-preview` via `langchain_google_genai`, same setup as the image-search app) writes 1–2 short likes and dislikes for every movie, demo movies included, from each movie's Rotten Tomatoes page read at runtime. If a page can't be read, the built-in summary is used, and each card says which one you're seeing. Put your Google key in secrets as `openai_api_key = "..."`. If the site refuses the request, scores show as "—".
 - Mystery screenings like "AMC Scream Unseen" are skipped. Turn scores off in the sidebar under "Rotten Tomatoes".
+
+## Box office and flop/hit verdict
+After you select an itinerary, each card shows the movie's production budget and worldwide gross, with a verdict (`boxoffice.py`):
+- **Source:** the film's Wikipedia infobox, read through the free MediaWiki API (no key). Figures for the demo movies as of Dec 20, 2026 are in `boxoffice_data.json`. Live numbers are fetched for the selected cards when Wikipedia is reachable, and are cached for 6 hours.
+- **Breakeven ≈ 2.5× budget** worldwide, a common rule of thumb covering marketing and the theatres' share of ticket sales. Verdicts: 💣 flop (< 1×), ⚠️ money-loser (1–2.5×), ✅ hit (2.5–4×), 🚀 big hit (≥ 4×).
+- **New releases:** judged on a projected final gross, which is the gross so far times a multiplier for how long the film has been out (2.5× after an opening weekend, shrinking to ~1× after two months). Holiday releases play longer: Christmas-season openings (Dec 10 – Jan 3) use ~3.5× and the Thanksgiving window (Nov 15 – Dec 9) ~2.9×. Projections from the first 10 days are labeled "early estimate".
+- **Re-releases** (Elf, Gremlins…) are judged on their original run. A movie with no public budget, no box office yet, or not yet released says so instead of guessing.

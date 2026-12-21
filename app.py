@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import html as html_lib
 import os
+import re
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from urllib.parse import quote
@@ -17,6 +18,7 @@ import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
 
+import boxoffice
 import rt_client
 import scraper_client
 from amc_client import AMCAPIError, AMCClient
@@ -78,6 +80,32 @@ def rt_info(title: str, summaries: bool = False):
         if fresh is not None:
             info = fresh
     return info
+
+
+@st.cache_data(show_spinner=False)
+def bo_builtin() -> dict:
+    return boxoffice.load_builtin()
+
+
+@st.cache_data(ttl=6 * 3600, show_spinner=False)
+def bo_live(title: str, year_hint):
+    return boxoffice.lookup_live(title, year_hint)
+
+
+def bo_info(title: str):
+    """Box office for an AMC title: live Wikipedia numbers when reachable, else the built-in copy."""
+    if not show_bo or rt_client.is_event_title(title):
+        return None
+    norm = rt_client.normalize(title)
+    base = bo_builtin().get(norm)
+    year = base.released.year if base and base.released else None
+    if year is None:
+        rt = rt_builtin().get(norm)
+        m = re.search(r"\((\d{4})\)", rt.title) if rt else None
+        year = int(m.group(1)) if m else None
+    fresh = bo_live(rt_client.normalize(title) if base is None else (base.wiki_title or title), year) \
+        if rt_live else None
+    return fresh or base
 
 
 def configured_key() -> str:
@@ -212,9 +240,10 @@ with st.sidebar:
     demo = source == SRC_DEMO
 
     st.subheader("Itinerary")
-    n_movies = st.radio("Movies per itinerary", [2, 3], index=1, horizontal=True,
-                        format_func=lambda n: f"{n} ({'double' if n == 2 else 'triple'} feature)")
-    FEATURE = "double feature" if n_movies == 2 else "triple feature"
+    n_movies = st.radio("Movies per itinerary", [1, 2, 3], index=2, horizontal=True,
+                        format_func=lambda n: {1: "1 (single movie)", 2: "2 (double feature)",
+                                               3: "3 (triple feature)"}[n])
+    FEATURE = {1: "movie", 2: "double feature", 3: "triple feature"}[n_movies]
 
     st.subheader("Timing rules")
     offset = st.number_input("Previews before the movie starts (min)", 0, 45,
@@ -247,6 +276,10 @@ with st.sidebar:
                    else "Review summaries: built-in. Add your Google key as openai_api_key in secrets "
                         "to have Gemini write them.")
 
+    show_bo = st.checkbox("Show box office and flop/hit verdict", value=True,
+                          help="Budget and worldwide gross from Wikipedia. Breakeven is about 2.5x the budget; "
+                               "movies still in theatres are judged on a projected final gross.")
+
     st.subheader("Area")
     radius = st.slider("Search radius around ZIP (miles)", 1, 50, 10,
                        help="Theatres inside the ZIP are always included.")
@@ -275,8 +308,9 @@ def itinerary_table(itins: list[Itinerary]) -> pd.DataFrame:
             row[f"Time {n}"] = f"{fmt_time(s.listed)} → starts {fmt_time(start)}, ends {fmt_time(end)}"
         row["Arrive by"] = fmt_time(it.first_listed)
         row["Done at"] = fmt_time(it.finish)
-        row["Total wait (min)"] = it.total_wait_min
-        row["Day length"] = f"{it.span_min // 60}h {it.span_min % 60:02d}m"
+        if len(it.showings) > 1:
+            row["Total wait (min)"] = it.total_wait_min
+            row["Day length"] = f"{it.span_min // 60}h {it.span_min % 60:02d}m"
         rows.append(row)
     return pd.DataFrame(rows)
 
@@ -312,6 +346,19 @@ def itinerary_detail(it: Itinerary, theatre: Theatre, show_reviews: bool = True)
                     st.markdown("👎 No common complaints in the reviews")
                 if info.likes or info.dislikes:
                     st.caption("Summary by Gemini" if info.summary_by == "Gemini" else "Built-in summary")
+            if show_reviews and show_bo:
+                with st.spinner("Checking box office…"):
+                    bo = bo_info(s.movie)
+                if bo is not None:
+                    v = boxoffice.assess(bo)
+                    nums = " · ".join(x for x in [
+                        f"Budget {boxoffice.money(bo.budget)}" if bo.budget else None,
+                        f"Worldwide {boxoffice.money(bo.gross)}" if bo.gross else None] if x)
+                    link = f" · [Wikipedia]({bo.url})" if bo.url else ""
+                    if nums:
+                        st.markdown(f"💰 {nums}{link}")
+                    st.markdown(f"{v.emoji} **{v.label}**" + (f" ({v.note})" if v.note else ""))
+                    st.caption(v.detail)
             if s.purchase_url:
                 st.link_button("Reserve on AMC", s.purchase_url)
     st.caption("Reserve each showtime with A-List in the AMC app or on amctheatres.com.")
@@ -324,7 +371,7 @@ def show_results(result: PlanResult, theatre: Theatre, key_prefix: str, day: dat
         return
     n = len(result.itineraries)
     st.success(f"{n:,}{'+' if result.truncated else ''} possible itineraries, "
-               "sorted by least time waiting between movies.")
+               + ("sorted by showtime." if n_movies == 1 else "sorted by least time waiting between movies."))
     df = itinerary_table(result.itineraries)
     event = st.dataframe(df, hide_index=True, width="stretch",
                          on_select="rerun", selection_mode="single-row",
@@ -345,7 +392,7 @@ def show_results(result: PlanResult, theatre: Theatre, key_prefix: str, day: dat
 # -------------------------------------------------------------------------- main
 
 st.title(f"AMC A-List {FEATURE.title()} Planner")
-st.caption(f"Builds {n_movies}-movie days at one theatre. Movies are assumed to start {offset} minutes "
+st.caption(("Finds every showing that fits your timing rules." if n_movies == 1 else f"Builds {n_movies}-movie days at one theatre.") + f" Movies are assumed to start {offset} minutes "
            "after the listed showtime.")
 
 if source == SRC_DEMO:
@@ -532,7 +579,7 @@ if mode == "Custom":
 
     st.subheader("4 · Itineraries")
     if len(selected) < n_movies:
-        st.info(f"Select at least {n_movies} movies.")
+        st.info(f"Select at least {n_movies} movie{'s' if n_movies > 1 else ''}.")
         st.stop()
     show_results(plan(showings, day, selected), theatre, f"custom-{theatre.id}", day)
 
@@ -552,10 +599,14 @@ else:
         summaries.append({
             "Theatre": t.name,
             "Miles": round(t.distance_mi, 1) if t.distance_mi is not None else None,
-            "Itineraries": f"{len(res.itineraries):,}{'+' if res.truncated else ''}",
-            "Best plan": " → ".join(best.movies) if best else "—",
-            "Best plan time": f"{fmt_time(best.first_listed)}–{fmt_time(best.finish)}" if best else "—",
-            "Best plan wait (min)": best.total_wait_min if best else None,
+            ("Showings" if n_movies == 1 else "Itineraries"):
+                f"{len(res.itineraries):,}{'+' if res.truncated else ''}",
+            **({"Movies": len({it.movies[0] for it in res.itineraries}),
+                "First showing": (f"{best.movies[0]} at {fmt_time(best.first_listed)}" if best else "—")}
+               if n_movies == 1 else
+               {"Best plan": " → ".join(best.movies) if best else "—",
+                "Best plan time": f"{fmt_time(best.first_listed)}–{fmt_time(best.finish)}" if best else "—",
+                "Best plan wait (min)": best.total_wait_min if best else None}),
         })
         progress.progress((i + 1) / len(theatres), text=f"Checked {t.name}")
     progress.empty()

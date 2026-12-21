@@ -112,14 +112,14 @@ def build_itineraries(
     limit: int = 5000,
     n_movies: int = 3,
 ) -> PlanResult:
-    """Return every itinerary of ``n_movies`` different movies (2 or 3) that fits.
+    """Return every itinerary of ``n_movies`` different movies (1, 2 or 3) that fits.
 
     Results are sorted by least total waiting, then earliest finish.
     ``limit`` caps how many itineraries are generated, to keep the UI fast;
     ``PlanResult.truncated`` tells you when the cap was hit.
     """
-    if n_movies not in (2, 3):
-        raise ValueError("n_movies must be 2 or 3")
+    if n_movies not in (1, 2, 3):
+        raise ValueError("n_movies must be 1, 2 or 3")
     wanted = set(movies) if movies is not None else None
     pool = [
         s
@@ -163,7 +163,10 @@ def build_itineraries(
         if result.truncated:
             break
 
-    result.itineraries.sort(key=lambda it: (it.total_wait_min, it.finish, it.first_listed))
+    if n_movies == 1:
+        result.itineraries.sort(key=lambda it: (it.first_listed, it.movies))  # single movie: by showtime
+    else:
+        result.itineraries.sort(key=lambda it: (it.total_wait_min, it.finish, it.first_listed))
     return result
 
 

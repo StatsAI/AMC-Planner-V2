@@ -1,0 +1,133 @@
+{
+ "kind": "amc-alist-boxoffice",
+ "as_of": "2026-12-20",
+ "source": "Wikipedia film infoboxes (worldwide gross, production budget)",
+ "movies": {
+  "all of a sudden": {
+   "wiki": "All of a Sudden (2026 film)",
+   "budget": null,
+   "gross": 1000000.0,
+   "released": "2026-06-19"
+  },
+  "avengers doomsday": {
+   "wiki": "Avengers: Doomsday",
+   "budget": 450000000.0,
+   "gross": 975000000.0,
+   "released": "2026-12-18"
+  },
+  "bad santa": {
+   "wiki": "Bad Santa",
+   "budget": 23000000.0,
+   "gross": 76500000.0,
+   "released": "2003-11-26"
+  },
+  "behemoth": {
+   "wiki": "Behemoth!",
+   "budget": 36000000.0,
+   "gross": 8000000.0,
+   "released": "2026-12-04"
+  },
+  "club kid": {
+   "wiki": "Club Kid (film)",
+   "budget": 5000000.0,
+   "gross": 15000000.0,
+   "released": "2026-11-06"
+  },
+  "dune part three": {
+   "wiki": "Dune: Part Three",
+   "budget": 250000000.0,
+   "gross": 181000000.0,
+   "released": "2026-12-18"
+  },
+  "ebenezer": {
+   "wiki": "Ebenezer (2026 film)",
+   "budget": 38000000.0,
+   "gross": 150400000.0,
+   "released": "2026-11-13"
+  },
+  "elf": {
+   "wiki": "Elf (film)",
+   "budget": 33000000.0,
+   "gross": 232900000.0,
+   "released": "2003-11-07"
+  },
+  "focker in law": {
+   "wiki": "Focker In-Law",
+   "budget": 90000000.0,
+   "gross": 116800000.0,
+   "released": "2026-11-25"
+  },
+  "gremlins": {
+   "wiki": "Gremlins",
+   "budget": 11000000.0,
+   "gross": 212900000.0,
+   "released": "1984-06-08"
+  },
+  "hexed": {
+   "wiki": "Hexed (2026 film)",
+   "budget": 200000000.0,
+   "gross": 121300000.0,
+   "released": "2026-11-25"
+  },
+  "how the grinch stole christmas": {
+   "wiki": "How the Grinch Stole Christmas (2000 film)",
+   "budget": 123000000.0,
+   "gross": 351000000.0,
+   "released": "2000-11-17"
+  },
+  "it s a wonderful life": {
+   "wiki": "It's a Wonderful Life",
+   "budget": 3180000.0,
+   "gross": 3300000.0,
+   "released": "1946-12-20"
+  },
+  "love bite": {
+   "wiki": "Love Bite (2026 film)",
+   "budget": null,
+   "gross": null,
+   "released": "2026-12-18"
+  },
+  "the angry birds movie 3": {
+   "wiki": "The Angry Birds Movie 3",
+   "budget": null,
+   "gross": null,
+   "released": "2026-12-23"
+  },
+  "the hunger games sunrise on the reaping": {
+   "wiki": "The Hunger Games: Sunrise on the Reaping",
+   "budget": 150000000.0,
+   "gross": 573600000.0,
+   "released": "2026-11-20"
+  },
+  "the polar express": {
+   "wiki": "The Polar Express (film)",
+   "budget": 167500000.0,
+   "gross": 329000000.0,
+   "released": "2004-11-10"
+  },
+  "violent night 2": {
+   "wiki": "Violent Night 2",
+   "budget": 25000000.0,
+   "gross": 23400000.0,
+   "released": "2026-12-04"
+  },
+  "wildwood": {
+   "wiki": "Wildwood (film)",
+   "budget": 100000000.0,
+   "gross": 85600000.0,
+   "released": "2026-10-23"
+  },
+  "you can see everything": {
+   "wiki": "You Can See Everything",
+   "budget": 7000000.0,
+   "gross": 134600000.0,
+   "released": "2026-10-16"
+  },
+  "zero a d the birth of christ": {
+   "wiki": "Zero A.D.: The Birth of Christ",
+   "budget": 17500000.0,
+   "gross": 23100000.0,
+   "released": "2026-12-11"
+  }
+ }
+}
