@@ -199,9 +199,20 @@ SAMPLE_FILE = next((p for p in (_HERE / "sample_data" / "sample_showtimes.json",
                    _HERE / "sample_data" / "sample_showtimes.json")
 
 
+SAMPLE_FORMAT = 2  # bump when load_sample's output changes, so old cached results are never reused
+
+
 @st.cache_data(show_spinner=False)
+def _sample_pages(path: str, modified: float, size: int, fmt: int):
+    # path, modification time, size and format are the cache key: a new demo file means a fresh load
+    return load_sample(path)
+
+
 def sample_pages():
-    return load_sample(SAMPLE_FILE)
+    st_ = SAMPLE_FILE.stat()
+    pages = _sample_pages(str(SAMPLE_FILE), st_.st_mtime, st_.st_size, SAMPLE_FORMAT)
+    # Accept either shape: (region, name, day, shows, extra) or the older (name, day, shows, extra)
+    return [p if len(p) == 5 else ("Demo",) + tuple(p) for p in pages]
 
 
 @st.cache_data(show_spinner="Reading saved page…")
