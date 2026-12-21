@@ -7,7 +7,8 @@ Order of lookup:
    <script id="media-scorecard-json"> holds both scores.
 3. Gemini (gemini-robotics-er-2-preview via langchain_google_genai, key in
    st.secrets["openai_api_key"]) writes 1-2 short likes and dislikes in its
-   own words from the page's consensus blurbs. The blurbs are never shown.
+   own words from the newest critic and audience reviews (falling back to the
+   consensus blurbs, then Wikipedia). Review text is never shown or stored.
 
 Live lookups fail quietly (scores show as "—") if the site refuses the request.
 """
@@ -140,17 +141,82 @@ def parse_movie_page(html: str) -> tuple[Optional[int], Optional[int], dict[str,
     return critics, audience, blurbs
 
 
+_EMS_RE = re.compile(r'"emsID"\s*:\s*"([0-9a-f-]{36})"')
+
+
+def ems_id(movie_page_html: str) -> Optional[str]:
+    """Rotten Tomatoes' internal id for a movie, needed for its reviews endpoint."""
+    m = _EMS_RE.search(movie_page_html)
+    return m.group(1) if m else None
+
+
+MAX_REVIEWS = 60          # per type (critic / audience); Rotten Tomatoes serves 20 per page
+PAGE_PAUSE_SECONDS = 0.6  # be gentle: the endpoint rate-limits bursts of requests
+
+
+def fetch_reviews(ems: str, kind: str, count: int = MAX_REVIEWS, session=None) -> list[dict]:
+    """Up to `count` of the newest reviews, following page cursors 20 at a time.
+    kind: "critic" or "audience". If a later page is refused (rate limit) or fails,
+    the reviews already fetched are returned."""
+    import time
+
+    s = session or _session()
+    out: list[dict] = []
+    after = ""
+    while len(out) < count:
+        try:
+            resp = s.get(f"{SITE}/napi/rtcf/v1/movies/{ems}/reviews",
+                         params={"after": after, "before": "", "pageCount": 20, "topOnly": "false",
+                                 "type": kind, "verified": "false"}, timeout=8)
+            if not resp.ok:
+                break
+            data = resp.json()
+        except Exception:
+            break
+        out.extend(data.get("reviews") or [])
+        info = data.get("pageInfo") or {}
+        if not info.get("hasNextPage") or not info.get("endCursor") or not data.get("reviews"):
+            break
+        after = info["endCursor"]
+        time.sleep(PAGE_PAUSE_SECONDS)
+    return out[:count]
+
+
+def reviews_digest(critics: list[dict], audience: list[dict], per_review: int = 280,
+                   max_chars: int = 36000) -> Optional[str]:
+    """Compact text of the reviews for the LLM prompt (never shown to the user)."""
+    lines = []
+    if critics:
+        pos = sum(1 for c in critics if (c.get("scoreSentiment") or "").upper() == "POSITIVE")
+        lines.append(f"CRITIC REVIEWS ({pos} positive, {len(critics) - pos} negative, the {len(critics)} newest):")
+        for c in critics:
+            quote = re.sub(r"\s+", " ", c.get("reviewQuote") or "").strip()
+            if quote:
+                mark = "+" if (c.get("scoreSentiment") or "").upper() == "POSITIVE" else "-"
+                top = " (top critic)" if c.get("isTopReview") or (c.get("critic") or {}).get("isTopCritic") else ""
+                lines.append(f"{mark}{top} {quote[:per_review]}")
+    if audience:
+        lines.append(f"\nAUDIENCE REVIEWS ({len(audience)} newest, star rating out of 5):")
+        for a in audience:
+            text = re.sub(r"\s+", " ", a.get("review") or "").strip()
+            if text:
+                lines.append(f"[{a.get('rating') or '?'}★] {text[:per_review]}")
+    digest = "\n".join(lines).strip()
+    return digest[:max_chars] if digest else None
+
+
 # Same model and client as the StatsAI image-search app (streamlit_image_search_db).
 GEMINI_MODEL = "gemini-robotics-er-2-preview"
 
 
 def _summary_prompt(title: str, blurbs: dict[str, str]) -> str:
     return (
-        f"Here are the critics' and audience consensus blurbs for the movie {title!r}:\n\n"
+        f"Here are reviews of the movie {title!r}:\n\n"
         + "\n".join(f"- {k}: {v}" for k, v in blurbs.items())
-        + "\n\nIn your own words (never quote the blurbs), give 1-2 things people liked and 1-2 things "
-          "they disliked, each under 10 words. Count any drawback, reservation or 'but' in the blurbs as a "
-          "dislike (for example a slow pace, a heavy tone or a familiar story). Only if the blurbs mention no "
+        + "\n\nIn your own words (never quote the text), give 1-2 things people liked and 1-2 things "
+          "they disliked, each under 10 words. Count any drawback, reservation, negative review or 'but' in the text as a "
+          "dislike (for example a slow pace, a heavy tone or a familiar story). Reflect what most reviewers "
+          "said, not a single outlier, and use the negative reviews for the dislikes. Only if the text mentions no "
           "drawback at all, return an empty dislikes list; never invent one. Reply with JSON only: "
           '{"likes": [...], "dislikes": [...]}'
     )
@@ -199,22 +265,48 @@ def lookup_live(title: str, gemini_key: str = "") -> Optional[RTInfo]:
                   summary_by="Gemini" if (likes or dislikes) else "built-in")
 
 
-def refresh_with_gemini(info: RTInfo, gemini_key: str) -> Optional[RTInfo]:
+def refresh_with_gemini(info: RTInfo, gemini_key: str,
+                        backup_text: Optional[str] = None,
+                        backup_fn=None) -> Optional[RTInfo]:
     """Re-read a known movie page: fresh scores, and likes/dislikes written by Gemini.
-    None if the page can't be read or Gemini returns nothing (caller keeps the built-in entry)."""
+
+    Gemini summarizes, in order of preference: the newest critic and audience reviews on
+    Rotten Tomatoes (up to 60 each), RT's consensus blurbs, or backup_text (the movie's
+    Wikipedia "Critical response" section). The review text is only sent to Gemini, never
+    shown or stored. backup_fn (optional) is called only if Rotten Tomatoes gives nothing, so
+    the backup is fetched lazily and Rotten Tomatoes is asked only once.
+    None if nothing works (caller keeps the built-in entry)."""
     if not info.url or not gemini_key:
         return None
+    critics = audience = None
+    blurbs: dict[str, str] = {}
+    digest = None
+    s = _session()
     try:
-        page = _session().get(info.url, timeout=8)
-        if not page.ok:
-            return None
+        page = s.get(info.url, timeout=8)
+        if page.ok:
+            critics, audience, blurbs = parse_movie_page(page.text)
+            ems = ems_id(page.text)
+            if ems:
+                digest = reviews_digest(fetch_reviews(ems, "critic", session=s),
+                                        fetch_reviews(ems, "audience", session=s))
     except requests.RequestException:
-        return None
-    critics, audience, blurbs = parse_movie_page(page.text)
-    likes, dislikes = summarize(info.title, blurbs, gemini_key)
+        pass
+    # Best source first: the actual reviews, then RT's consensus blurbs, then Wikipedia.
+    if digest:
+        source_text, source = {"rotten-tomatoes-reviews": digest}, "Gemini (from Rotten Tomatoes reviews)"
+    elif blurbs:
+        source_text, source = blurbs, "Gemini (from Rotten Tomatoes consensus)"
+    else:
+        if not backup_text and backup_fn is not None:
+            backup_text = backup_fn()
+        if not backup_text:
+            return None
+        source_text, source = {"wikipedia-critical-response": backup_text}, "Gemini (from Wikipedia reviews)"
+    likes, dislikes = summarize(info.title, source_text, gemini_key)
     if not (likes or dislikes):
         return None
     return RTInfo(title=info.title, url=info.url,
                   critics=critics if critics is not None else info.critics,
                   audience=audience if audience is not None else info.audience,
-                  likes=likes, dislikes=dislikes, summary_by="Gemini")
+                  likes=likes, dislikes=dislikes, summary_by=source)

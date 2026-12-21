@@ -58,10 +58,17 @@ def rt_live_lookup(title: str):
 
 
 @st.cache_data(ttl=24 * 3600, show_spinner=False)
-def rt_gemini_refresh(title: str, url: str, critics, audience):
+def wiki_reviews(wiki_title: str):
+    return boxoffice.wiki_critical_response(wiki_title)
+
+
+@st.cache_data(ttl=24 * 3600, show_spinner=False)
+def rt_gemini_refresh(title: str, url: str, critics, audience, wiki_title):
     # The Google key is read inside, so it never becomes part of the cache key.
     base = rt_client.RTInfo(title=title, url=url, critics=critics, audience=audience)
-    return rt_client.refresh_with_gemini(base, gemini_key())
+    # Rotten Tomatoes is asked once; Wikipedia is fetched only if RT gives nothing.
+    return rt_client.refresh_with_gemini(
+        base, gemini_key(), backup_fn=(lambda: wiki_reviews(wiki_title)) if wiki_title else None)
 
 
 def rt_info(title: str, summaries: bool = False):
@@ -76,7 +83,12 @@ def rt_info(title: str, summaries: bool = False):
     if info is None and rt_live:
         info = rt_live_lookup(title)
     if info is not None and summaries and rt_live and gemini_key() and info.url:
-        fresh = rt_gemini_refresh(info.title, info.url, info.critics, info.audience)
+        bo = bo_builtin().get(rt_client.normalize(title))
+        wiki = bo.wiki_title if bo else None
+        if wiki is None and show_bo:
+            live_bo = bo_info(title)
+            wiki = live_bo.wiki_title if live_bo else None
+        fresh = rt_gemini_refresh(info.title, info.url, info.critics, info.audience, wiki)
         if fresh is not None:
             info = fresh
     return info
@@ -345,7 +357,11 @@ def itinerary_detail(it: Itinerary, theatre: Theatre, show_reviews: bool = True)
                 elif info.likes:
                     st.markdown("👎 No common complaints in the reviews")
                 if info.likes or info.dislikes:
-                    st.caption("Summary by Gemini" if info.summary_by == "Gemini" else "Built-in summary")
+                    st.caption(f"Summary by {info.summary_by}" if info.summary_by.startswith("Gemini")
+                               else "Built-in summary")
+                else:
+                    st.caption("👍👎 No review summary yet: Rotten Tomatoes hasn't published one "
+                               "and no other reviews were found.")
             if show_reviews and show_bo:
                 with st.spinner("Checking box office…"):
                     bo = bo_info(s.movie)

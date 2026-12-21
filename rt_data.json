@@ -1,63 +1,260 @@
 {
-  "kind": "amc-alist-rt",
-  "note": "Scores from rottentomatoes.com, checked Dec 19, 2026. Likes/dislikes are short original summaries, not Rotten Tomatoes text.",
-  "movies": {
-    "all of a sudden": {"title": "All of a Sudden", "url": "https://www.rottentomatoes.com/m/all_of_a_sudden_2026", "critics": 93, "audience": null,
-      "likes": ["Two excellent lead performances", "Thoughtful about dignity, aging and inequality"],
-      "dislikes": ["Very talky; built around long conversations"]},
-    "avengers doomsday": {"title": "Avengers: Doomsday", "url": "https://www.rottentomatoes.com/m/avengers_doomsday", "critics": 39, "audience": 84,
-      "likes": ["Robert Downey Jr. makes a menacing Doctor Doom", "Fans enjoyed it far more than critics"],
-      "dislikes": ["Overcrowded with characters and franchise baggage"]},
-    "bad santa": {"title": "Bad Santa", "url": "https://www.rottentomatoes.com/m/bad_santa", "critics": 78, "audience": 75,
-      "likes": ["Very funny, unapologetically crude dark comedy"],
-      "dislikes": ["Offensive humor won't suit everyone"]},
-    "behemoth": {"title": "Behemoth!", "url": "https://www.rottentomatoes.com/m/behemoth_2026", "critics": 79, "audience": 85,
-      "likes": ["Pedro Pascal's performance", "Inventive orchestral score"],
-      "dislikes": ["Passive main character keeps it from peaking"]},
-    "club kid": {"title": "Club Kid", "url": "https://www.rottentomatoes.com/m/club_kid", "critics": 98, "audience": 97,
-      "likes": ["Jordan Firstman shines as writer, director and star", "Honest, bittersweet father-son story"],
-      "dislikes": []},
-    "hexed": {"title": "Hexed", "url": "https://www.rottentomatoes.com/m/hexed_2026", "critics": 69, "audience": 89,
-      "likes": ["Heartfelt mother-daughter story", "Colorful animation; fun across ages"],
-      "dislikes": ["Less distinctive than Disney's best"]},
-    "how the grinch stole christmas": {"title": "How the Grinch Stole Christmas (2000)", "url": "https://www.rottentomatoes.com/m/how_the_grinch_stole_christmas", "critics": 50, "audience": 60,
-      "likes": ["Jim Carrey's performance"],
-      "dislikes": ["The film around him falls flat", "Many prefer the classic animated special"]},
-    "dune part three": {"title": "Dune: Part Three", "url": "https://www.rottentomatoes.com/m/dune_part_three", "critics": 77, "audience": 91,
-      "likes": ["Huge, awe-inspiring set pieces", "Faithful, thoughtful finish to the saga"],
-      "dislikes": ["Heavy, reflective tone"]},
-    "ebenezer": {"title": "Ebenezer", "url": "https://www.rottentomatoes.com/m/ebenezer_2026", "critics": 55, "audience": 90,
-      "likes": ["Rich gothic sets and atmosphere", "Johnny Depp's grumpy Scrooge"],
-      "dislikes": ["Plays it too safe to stand out from other versions"]},
-    "elf": {"title": "Elf", "url": "https://www.rottentomatoes.com/m/elf", "critics": 85, "audience": 79,
-      "likes": ["Will Ferrell's charm", "Warm, good-natured holiday comedy"],
-      "dislikes": []},
-    "focker in law": {"title": "Focker In-Law", "url": "https://www.rottentomatoes.com/m/focker_in_law", "critics": 37, "audience": 86,
-      "likes": ["Ariana Grande is a funny addition", "Audiences found it a big laugh"],
-      "dislikes": ["Critics say the franchise premise is worn out"]},
-    "gremlins": {"title": "Gremlins", "url": "https://www.rottentomatoes.com/m/gremlins", "critics": 87, "audience": 78,
-      "likes": ["Fun creature effects", "Works as popcorn fun or as satire"],
-      "dislikes": []},
-    "it s a wonderful life": {"title": "It's a Wonderful Life (1946)", "url": "https://www.rottentomatoes.com/m/its_a_wonderful_life", "critics": 97, "audience": 95,
-      "likes": ["The definitive holiday classic", "Worth rewatching every year"],
-      "dislikes": []},
-    "love bite": {"title": "Love Bite", "url": "https://www.rottentomatoes.com/m/love_bite", "critics": null, "audience": null, "likes": [], "dislikes": []},
-    "the angry birds movie 3": {"title": "The Angry Birds Movie 3", "url": "https://www.rottentomatoes.com/m/the_angry_birds_movie_3", "critics": null, "audience": null, "likes": [], "dislikes": []},
-    "the hunger games sunrise on the reaping": {"title": "The Hunger Games: Sunrise on the Reaping", "url": "https://www.rottentomatoes.com/m/the_hunger_games_sunrise_on_the_reaping", "critics": 66, "audience": 94,
-      "likes": ["Strong ensemble cast", "Brings back fan-favorite characters and big visuals"],
-      "dislikes": ["Covers familiar ground"]},
-    "the polar express": {"title": "The Polar Express", "url": "https://www.rottentomatoes.com/m/the_polar_express", "critics": 55, "audience": 64,
-      "likes": ["Gorgeous visuals"],
-      "dislikes": ["Human characters look unnatural", "Story feels stretched"]},
-    "violent night 2": {"title": "Violent Night 2", "url": "https://www.rottentomatoes.com/m/violent_night_2", "critics": 42, "audience": 81,
-      "likes": ["Bloody, irreverent holiday action fans wanted"],
-      "dislikes": ["Critics found more gore and jokes but less fun"]},
-    "wildwood": {"title": "Wildwood", "url": "https://www.rottentomatoes.com/m/wildwood", "critics": 97, "audience": 96,
-      "likes": ["Stunning stop-motion craft", "Emotionally powerful; best on a big screen"],
-      "dislikes": ["Intense in places"]},
-    "you can see everything": {"title": "You Can See Everything", "url": "https://www.rottentomatoes.com/m/you_can_see_everything", "critics": 97, "audience": 95,
-      "likes": ["Nathan Fielder's total commitment", "Absorbing, unusual look at Elizabeth Holmes"],
-      "dislikes": ["Deliberately puzzling and unsettling"]},
-    "zero a d the birth of christ": {"title": "ZERO A.D.: The Birth of Christ", "url": "https://www.rottentomatoes.com/m/zero_ad_the_birth_of_christ", "critics": 44, "audience": 70, "likes": [], "dislikes": []}
+ "kind": "amc-alist-rt",
+ "note": "Scores from rottentomatoes.com, checked Dec 19, 2026. Likes/dislikes are short original summaries, not Rotten Tomatoes text.",
+ "movies": {
+  "all of a sudden": {
+   "title": "All of a Sudden",
+   "url": "https://www.rottentomatoes.com/m/all_of_a_sudden_2026",
+   "critics": 93,
+   "audience": null,
+   "likes": [
+    "Two excellent lead performances",
+    "Thoughtful about dignity, aging and inequality"
+   ],
+   "dislikes": [
+    "Very talky; built around long conversations"
+   ]
+  },
+  "avengers doomsday": {
+   "title": "Avengers: Doomsday",
+   "url": "https://www.rottentomatoes.com/m/avengers_doomsday",
+   "critics": 39,
+   "audience": 84,
+   "likes": [
+    "Robert Downey Jr. makes a menacing Doctor Doom",
+    "Fans enjoyed it far more than critics"
+   ],
+   "dislikes": [
+    "Overcrowded with characters and franchise baggage"
+   ]
+  },
+  "bad santa": {
+   "title": "Bad Santa",
+   "url": "https://www.rottentomatoes.com/m/bad_santa",
+   "critics": 78,
+   "audience": 75,
+   "likes": [
+    "Very funny, unapologetically crude dark comedy"
+   ],
+   "dislikes": [
+    "Offensive humor won't suit everyone"
+   ]
+  },
+  "behemoth": {
+   "title": "Behemoth!",
+   "url": "https://www.rottentomatoes.com/m/behemoth_2026",
+   "critics": 79,
+   "audience": 85,
+   "likes": [
+    "Pedro Pascal's performance",
+    "Inventive orchestral score"
+   ],
+   "dislikes": [
+    "Passive main character keeps it from peaking"
+   ]
+  },
+  "club kid": {
+   "title": "Club Kid",
+   "url": "https://www.rottentomatoes.com/m/club_kid",
+   "critics": 98,
+   "audience": 97,
+   "likes": [
+    "Jordan Firstman shines as writer, director and star",
+    "Honest, bittersweet father-son story"
+   ],
+   "dislikes": []
+  },
+  "hexed": {
+   "title": "Hexed",
+   "url": "https://www.rottentomatoes.com/m/hexed_2026",
+   "critics": 69,
+   "audience": 89,
+   "likes": [
+    "Heartfelt mother-daughter story",
+    "Colorful animation; fun across ages"
+   ],
+   "dislikes": [
+    "Less distinctive than Disney's best"
+   ]
+  },
+  "how the grinch stole christmas": {
+   "title": "How the Grinch Stole Christmas (2000)",
+   "url": "https://www.rottentomatoes.com/m/how_the_grinch_stole_christmas",
+   "critics": 50,
+   "audience": 60,
+   "likes": [
+    "Jim Carrey's performance"
+   ],
+   "dislikes": [
+    "The film around him falls flat",
+    "Many prefer the classic animated special"
+   ]
+  },
+  "dune part three": {
+   "title": "Dune: Part Three",
+   "url": "https://www.rottentomatoes.com/m/dune_part_three",
+   "critics": 77,
+   "audience": 91,
+   "likes": [
+    "Huge, awe-inspiring set pieces",
+    "Faithful, thoughtful finish to the saga"
+   ],
+   "dislikes": [
+    "Heavy, reflective tone"
+   ]
+  },
+  "ebenezer": {
+   "title": "Ebenezer",
+   "url": "https://www.rottentomatoes.com/m/ebenezer_2026",
+   "critics": 55,
+   "audience": 90,
+   "likes": [
+    "Rich gothic sets and atmosphere",
+    "Johnny Depp's grumpy Scrooge"
+   ],
+   "dislikes": [
+    "Plays it too safe to stand out from other versions"
+   ]
+  },
+  "elf": {
+   "title": "Elf",
+   "url": "https://www.rottentomatoes.com/m/elf",
+   "critics": 85,
+   "audience": 79,
+   "likes": [
+    "Will Ferrell's charm",
+    "Warm, good-natured holiday comedy"
+   ],
+   "dislikes": []
+  },
+  "focker in law": {
+   "title": "Focker In-Law",
+   "url": "https://www.rottentomatoes.com/m/focker_in_law",
+   "critics": 37,
+   "audience": 86,
+   "likes": [
+    "Ariana Grande is a funny addition",
+    "Audiences found it a big laugh"
+   ],
+   "dislikes": [
+    "Critics say the franchise premise is worn out"
+   ]
+  },
+  "gremlins": {
+   "title": "Gremlins",
+   "url": "https://www.rottentomatoes.com/m/gremlins",
+   "critics": 87,
+   "audience": 78,
+   "likes": [
+    "Fun creature effects",
+    "Works as popcorn fun or as satire"
+   ],
+   "dislikes": []
+  },
+  "it s a wonderful life": {
+   "title": "It's a Wonderful Life (1946)",
+   "url": "https://www.rottentomatoes.com/m/its_a_wonderful_life",
+   "critics": 97,
+   "audience": 95,
+   "likes": [
+    "The definitive holiday classic",
+    "Worth rewatching every year"
+   ],
+   "dislikes": []
+  },
+  "love bite": {
+   "title": "Love Bite",
+   "url": "https://www.rottentomatoes.com/m/love_bite",
+   "critics": null,
+   "audience": null,
+   "likes": [],
+   "dislikes": []
+  },
+  "the angry birds movie 3": {
+   "title": "The Angry Birds Movie 3",
+   "url": "https://www.rottentomatoes.com/m/the_angry_birds_movie_3",
+   "critics": null,
+   "audience": null,
+   "likes": [],
+   "dislikes": []
+  },
+  "the hunger games sunrise on the reaping": {
+   "title": "The Hunger Games: Sunrise on the Reaping",
+   "url": "https://www.rottentomatoes.com/m/the_hunger_games_sunrise_on_the_reaping",
+   "critics": 66,
+   "audience": 94,
+   "likes": [
+    "Strong ensemble cast",
+    "Brings back fan-favorite characters and big visuals"
+   ],
+   "dislikes": [
+    "Covers familiar ground"
+   ]
+  },
+  "the polar express": {
+   "title": "The Polar Express",
+   "url": "https://www.rottentomatoes.com/m/the_polar_express",
+   "critics": 55,
+   "audience": 64,
+   "likes": [
+    "Gorgeous visuals"
+   ],
+   "dislikes": [
+    "Human characters look unnatural",
+    "Story feels stretched"
+   ]
+  },
+  "violent night 2": {
+   "title": "Violent Night 2",
+   "url": "https://www.rottentomatoes.com/m/violent_night_2",
+   "critics": 42,
+   "audience": 81,
+   "likes": [
+    "Bloody, irreverent holiday action fans wanted"
+   ],
+   "dislikes": [
+    "Critics found more gore and jokes but less fun"
+   ]
+  },
+  "wildwood": {
+   "title": "Wildwood",
+   "url": "https://www.rottentomatoes.com/m/wildwood",
+   "critics": 97,
+   "audience": 96,
+   "likes": [
+    "Stunning stop-motion craft",
+    "Emotionally powerful; best on a big screen"
+   ],
+   "dislikes": [
+    "Intense in places"
+   ]
+  },
+  "you can see everything": {
+   "title": "You Can See Everything",
+   "url": "https://www.rottentomatoes.com/m/you_can_see_everything",
+   "critics": 97,
+   "audience": 95,
+   "likes": [
+    "Nathan Fielder's total commitment",
+    "Absorbing, unusual look at Elizabeth Holmes"
+   ],
+   "dislikes": [
+    "Deliberately puzzling and unsettling"
+   ]
+  },
+  "zero a d the birth of christ": {
+   "title": "ZERO A.D.: The Birth of Christ",
+   "url": "https://www.rottentomatoes.com/m/zero_ad_the_birth_of_christ",
+   "critics": 44,
+   "audience": 70,
+   "likes": [
+    "Striking visuals with fluid long takes",
+    "Careful period sets, costumes and makeup"
+   ],
+   "dislikes": [
+    "Momentum fades toward the end",
+    "Dark violence overshadows the familiar story"
+   ]
   }
+ }
 }

@@ -233,3 +233,23 @@ def lookup_live(title: str, year_hint: Optional[int] = None, today: Optional[dat
     except (requests.RequestException, KeyError, ValueError, IndexError):
         return None
     return None
+
+
+def wiki_critical_response(wiki_title: Optional[str], max_chars: int = 3000) -> Optional[str]:
+    """Plain text of the article's "Critical response" (or "Critical reception") section, used as
+    input for review summaries when Rotten Tomatoes has no consensus yet. None if missing."""
+    if not wiki_title:
+        return None
+    try:
+        page = _get({"action": "query", "prop": "extracts", "explaintext": 1, "exsectionformat": "wiki",
+                     "titles": wiki_title})["query"]["pages"][0]
+    except (requests.RequestException, KeyError, ValueError, IndexError):
+        return None
+    text = page.get("extract") or ""
+    m = re.search(r"^(={2,4})\s*(Critical (?:response|reception)|Reviews)\s*\1\s*$", text, re.M | re.I)
+    if not m:
+        return None
+    body = text[m.end():]
+    nxt = re.search(r"^={2," + str(len(m.group(1))) + r"}[^=].*$", body, re.M)
+    body = (body[:nxt.start()] if nxt else body).strip()
+    return body[:max_chars] or None
